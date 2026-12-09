@@ -154,7 +154,7 @@ $ npx wrangler d1 execute quest-db --remote --command "SELECT category, points, 
 - [x] T1b: ルートラッパー・SVG ライト調整 (`src/frontend/main.tsx`, `src/frontend/App.tsx`, `src/frontend/components/DailyChart.tsx`, `src/frontend/components/ActivityInsightsCard.tsx`) / 完了条件: `verify.sh dev` PASS
 - [x] T2: ヘッダー・ログイン・バナー刷新＋LP導線 (`src/frontend/components/Header.tsx`, `src/frontend/components/LoginSelectScreen.tsx`, `src/frontend/components/ComebackCampaignBanner.tsx`, `src/frontend/components/Dashboard.tsx`) / 完了条件: `verify.sh dev` PASS
 - [x] T3a: 冬休みキャンペーン特設LP コンポーネント (`src/frontend/components/WinterCampaignLP.tsx`) / 完了条件: `verify.sh dev` PASS (差分 < 400 行)
-- [ ] T3b: マルチページ設定 & `/winter/` エントリ (`vite.config.ts`, `winter/index.html`, `src/frontend/winter-main.tsx`) / 完了条件: `verify.sh dev` PASS かつ `dist/winter/index.html` & `dist/assets/index-*.js` 生成 (AC-1 / AC-2)
+- [x] T3b: マルチページ設定 & `/winter/` エントリ (`vite.config.ts`, `winter/index.html`, `src/frontend/winter-main.tsx`) / 完了条件: `verify.sh dev` PASS かつ `dist/winter/index.html` & `dist/assets/index-*.js` 生成 (AC-1 / AC-2)
 
 ## 7. 未確認事項（E-4）
 - 設計時点では未実装のため、実ブラウザ描画・配色コントラストの実機検証は実装完了後（または環境制約時はデプロイ後手動確認）に実施する。
