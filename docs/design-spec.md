@@ -150,7 +150,7 @@ $ npx wrangler d1 execute quest-db --remote --command "SELECT category, points, 
 5. **AC-5 (実画面検証 / G-13)**: 環境の Chrome `DevToolsActivePort` 利用可否を確認し、接続不可の場合はユーザー事前承認方針に従い E-4 未確認事項として記録しデプロイ後実機確認を行うこと。
 
 ## 6. 実装タスクチェックリスト（1タスク1コミット・各400行未満）
-- [ ] T1a: HTML / manifest / Tailwind / CSS リマップ基盤 (`index.html`, `public/manifest.webmanifest`, `tailwind.config.js`, `src/frontend/index.css`) / 完了条件: `verify.sh dev` PASS & AC-4 CSS/コントラスト確認
+- [x] T1a: HTML / manifest / Tailwind / CSS リマップ基盤 (`index.html`, `public/manifest.webmanifest`, `tailwind.config.js`, `src/frontend/index.css`) / 完了条件: `verify.sh dev` PASS & AC-4 CSS/コントラスト確認
 - [ ] T1b: ルートラッパー・SVG ライト調整 (`src/frontend/main.tsx`, `src/frontend/App.tsx`, `src/frontend/components/DailyChart.tsx`, `src/frontend/components/ActivityInsightsCard.tsx`) / 完了条件: `verify.sh dev` PASS
 - [ ] T2: ヘッダー・ログイン・バナー刷新＋LP導線 (`src/frontend/components/Header.tsx`, `src/frontend/components/LoginSelectScreen.tsx`, `src/frontend/components/ComebackCampaignBanner.tsx`, `src/frontend/components/Dashboard.tsx`) / 完了条件: `verify.sh dev` PASS
 - [ ] T3a: 冬休みキャンペーン特設LP コンポーネント (`src/frontend/components/WinterCampaignLP.tsx`) / 完了条件: `verify.sh dev` PASS (差分 < 400 行)

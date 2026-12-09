@@ -2,6 +2,7 @@
 export default {
   content: [
     "./index.html",
+    "./winter/index.html",
     "./src/**/*.{js,ts,jsx,tsx}",
   ],
   theme: {
@@ -18,25 +19,25 @@ export default {
       },
       colors: {
         cyber: {
-          dark: '#0B0F19',
-          card: '#151C2C',
-          border: '#2A364F',
-          neonCyan: '#00F0FF',
-          neonPurple: '#7000FF',
-          neonPink: '#FF007A',
-          gold: '#FFD700',
-          emerald: '#10B981',
+          dark: '#F8FAFC',
+          card: '#FFFFFF',
+          border: '#64748B',
+          neonCyan: '#0369A1',
+          neonPurple: '#4F46E5',
+          neonPink: '#BE123C',
+          gold: '#B45309',
+          emerald: '#047857',
         }
       },
       boxShadow: {
-        'glow-cyan': '0 0 20px rgba(0, 240, 255, 0.35)',
-        'glow-purple': '0 0 20px rgba(112, 0, 255, 0.35)',
-        'glow-gold': '0 0 25px rgba(255, 215, 0, 0.4)',
-        'glow-emerald': '0 0 20px rgba(16, 185, 129, 0.35)',
+        'glow-cyan': '0 4px 16px -4px rgba(3, 105, 161, 0.22)',
+        'glow-purple': '0 4px 16px -4px rgba(79, 70, 229, 0.22)',
+        'glow-gold': '0 4px 18px -4px rgba(180, 83, 9, 0.22)',
+        'glow-emerald': '0 4px 16px -4px rgba(4, 120, 87, 0.22)',
       },
       backgroundImage: {
-        'hero-gradient': 'radial-gradient(ellipse at top, #1a233d 0%, #0b0f19 100%)',
-        'card-gradient': 'linear-gradient(135deg, rgba(30, 41, 59, 0.8) 0%, rgba(15, 23, 42, 0.9) 100%)',
+        'hero-gradient': 'radial-gradient(ellipse at top, #e0f2fe 0%, #f8fafc 100%)',
+        'card-gradient': 'linear-gradient(135deg, rgba(255, 255, 255, 0.96) 0%, rgba(241, 245, 249, 0.98) 100%)',
       },
       keyframes: {
         shake: {
