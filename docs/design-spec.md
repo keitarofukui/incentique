@@ -145,7 +145,8 @@ export interface WinterCampaignInfo {
 ## 12. 実装タスクチェックリスト（依存順・1 タスク 1 コミット・完了条件付き）
 - [x] T1: `migrations/0004_comeback_campaign.sql` 作成および local/remote 適用 / 完了条件: `PRAGMA table_info(users);` で両環境確認
   → 実装: `migrations/0004_comeback_campaign.sql` を作成し `--local` / `--remote` 双方へ適用。`PRAGMA table_info(users);` で `comeback_started_date` (cid=22), `comeback_last_date` (cid=23), `comeback_days` (cid=24) の実在を確認。
-- [ ] T2: `src/frontend/types.ts`, `src/backend/index.ts`（冬休み確率2倍＋`bonusLabel`・`UserPenaltyRecord`・`computeComebackStatus`・`updateStreaks` カムバック報酬・`/api/users` & `/summary` 返却）実装 / 完了条件: `npx tsc --noEmit` 0 error
+- [x] T2: `src/frontend/types.ts`, `src/backend/index.ts`（冬休み確率2倍＋`bonusLabel`・`UserPenaltyRecord`・`computeComebackStatus`・`updateStreaks` カムバック報酬・`/api/users` & `/summary` 返却）実装 / 完了条件: `npx tsc --noEmit` 0 error
+  → 実装: `src/frontend/types.ts:L44-236`, `src/backend/index.ts:L64-865` 実装完了。`tsc 0 error`。
 - [ ] T3: `src/frontend/App.tsx`（`uRes` エラー処理G-5強化）, `src/frontend/components/ComebackCampaignBanner.tsx`, `LoginSelectScreen.tsx`, `Dashboard.tsx` 実装 / 完了条件: `npx tsc --noEmit && npm run build` 0 error
 
 ## 13. 未確認事項（E-4）

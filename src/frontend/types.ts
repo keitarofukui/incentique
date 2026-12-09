@@ -44,6 +44,7 @@ export interface User {
   inactivity_penalty_stage?: number;
   last_penalty_date?: string | null;
   penalty_base_date?: string | null;
+  comebackEligible?: boolean;
   created_at: string;
 }
 
@@ -194,6 +195,21 @@ export interface UserInsights {
   penaltyHistory: InsightPenaltyItem[];
 }
 
+export interface ComebackStatus {
+  status: 'none' | 'eligible' | 'active' | 'completed';
+  currentDays: number;
+  doneToday: boolean;
+  totalBonusMax: number;
+  earnedBonusTotal: number;
+  nextMilestoneDay: number | null;
+  nextMilestonePoints: number | null;
+}
+
+export interface WinterCampaignInfo {
+  active: boolean;
+  endDate: string;
+}
+
 export interface UserSummary {
   /** 所持pt（= users.current_points）。交換承認で減る。既存キー名・意味は変更しない */
   totalPoints: number;
@@ -214,6 +230,8 @@ export interface UserSummary {
     penaltyLabel: string;
   } | null;
   insights?: UserInsights;
+  winterCampaign?: WinterCampaignInfo;
+  comeback?: ComebackStatus;
 }
 
 export interface DailyStatItem {

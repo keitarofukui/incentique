@@ -75,22 +75,37 @@ function isSummerBreakPeriod(): boolean {
   return false;
 }
 
-function rollGachaMultiplier(): { multiplier: number; bonusTier: string; bonusLabel: string; isSummerBonus?: boolean } {
+function isWinterCampaignPeriod(): boolean {
+  const now = new Date();
+  const jstNow = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  const yyyy = jstNow.getUTCFullYear();
+  const mm = String(jstNow.getUTCMonth() + 1).padStart(2, '0');
+  const dd = String(jstNow.getUTCDate()).padStart(2, '0');
+  const today = `${yyyy}-${mm}-${dd}`;
+  return today >= '2026-12-09' && today <= '2027-01-11';
+}
+
+function rollGachaMultiplier(): {
+  multiplier: number;
+  bonusTier: string;
+  bonusLabel: string;
+  isSummerBonus?: boolean;
+  isWinterBonus?: boolean;
+} {
   const isSummer = isSummerBreakPeriod();
+  const isWinter = !isSummer && isWinterCampaignPeriod();
   const rand = Math.random() * 100;
 
-  if (isSummer) {
-    // ☀️ Summer break 2x Bonus Chance! (当選確率が通常の2倍)
-    // 10x JACKPOT: 1.5% -> 3.0%
-    // 3x SUPER FEVER: 8.5% -> 17.0% (3.0% ~ 20.0%)
-    // 2x FEVER: 20.0% -> 40.0%       (20.0% ~ 60.0%)
-    // 1x Normal: 40.0%
+  if (isSummer || isWinter) {
+    // 確率2倍キャンペーン（10倍:3%, 3倍:17%, 2倍:40%, 通常:40%）
+    const prefix = isWinter ? '❄️冬休み確率UP中' : '☀️夏休み確率UP中';
+    const flag = isWinter ? { isWinterBonus: true } : { isSummerBonus: true };
     if (rand < 3.0) {
-      return { multiplier: 10, bonusTier: 'jackpot_10x', bonusLabel: '☀️夏休み確率UP中🎰 超激レア 10倍 JACKPOT！', isSummerBonus: true };
+      return { multiplier: 10, bonusTier: 'jackpot_10x', bonusLabel: `${prefix}🎰 超激レア 10倍 JACKPOT！`, ...flag };
     } else if (rand < 20.0) {
-      return { multiplier: 3, bonusTier: 'super_3x', bonusLabel: '☀️夏休み確率UP中⚡ 3倍 SUPER FEVER！', isSummerBonus: true };
+      return { multiplier: 3, bonusTier: 'super_3x', bonusLabel: `${prefix}⚡ 3倍 SUPER FEVER！`, ...flag };
     } else if (rand < 60.0) {
-      return { multiplier: 2, bonusTier: 'fever_2x', bonusLabel: '☀️夏休み確率UP中🔥 2倍 FEVER！', isSummerBonus: true };
+      return { multiplier: 2, bonusTier: 'fever_2x', bonusLabel: `${prefix}🔥 2倍 FEVER！`, ...flag };
     } else {
       return { multiplier: 1, bonusTier: 'normal', bonusLabel: '通常' };
     }
@@ -136,6 +151,93 @@ interface UserPenaltyRecord {
   inactivity_penalty_stage?: number | null;
   last_penalty_date?: string | null;
   penalty_base_date?: string | null;
+  comeback_started_date?: string | null;
+  comeback_last_date?: string | null;
+  comeback_days?: number | null;
+}
+
+const COMEBACK_MILESTONES: Record<number, number> = {
+  1: 1000,
+  3: 500,
+  5: 1000,
+  7: 1000,
+  10: 1500,
+};
+
+function computeComebackStatus(
+  user: Pick<UserPenaltyRecord, 'last_action_date' | 'comeback_started_date' | 'comeback_last_date' | 'comeback_days'>,
+  logicalToday: string
+) {
+  const milestoneEntries = Object.entries(COMEBACK_MILESTONES).map(([d, p]) => [Number(d), p] as const);
+  const calcEarned = (days: number) =>
+    milestoneEntries.reduce((sum, [d, p]) => (d <= days ? sum + p : sum), 0);
+  const nextMilestone = (days: number) => {
+    const next = milestoneEntries.find(([d]) => d > days);
+    return next ? { day: next[0], points: next[1] } : { day: null, points: null };
+  };
+
+  const inCooldownWindow = Boolean(
+    user.comeback_started_date && getDaysDifference(user.comeback_started_date, logicalToday) < 30
+  );
+
+  if (inCooldownWindow && user.comeback_last_date && Number(user.comeback_days) >= 1) {
+    const diffLast = getDaysDifference(user.comeback_last_date, logicalToday);
+    const days = Number(user.comeback_days);
+    if (days === 10 && user.comeback_last_date === logicalToday) {
+      return {
+        status: 'completed' as const,
+        currentDays: 10,
+        doneToday: true,
+        totalBonusMax: 5000,
+        earnedBonusTotal: 5000,
+        nextMilestoneDay: null,
+        nextMilestonePoints: null,
+      };
+    }
+    if (days < 10 && diffLast <= 1) {
+      const next = nextMilestone(days);
+      return {
+        status: 'active' as const,
+        currentDays: days,
+        doneToday: user.comeback_last_date === logicalToday,
+        totalBonusMax: 5000,
+        earnedBonusTotal: calcEarned(days),
+        nextMilestoneDay: next.day,
+        nextMilestonePoints: next.points,
+      };
+    }
+    return {
+      status: 'none' as const,
+      currentDays: 0,
+      doneToday: false,
+      totalBonusMax: 5000,
+      earnedBonusTotal: 0,
+      nextMilestoneDay: null,
+      nextMilestonePoints: null,
+    };
+  }
+
+  if (user.last_action_date && getDaysDifference(user.last_action_date, logicalToday) >= 8) {
+    return {
+      status: 'eligible' as const,
+      currentDays: 0,
+      doneToday: false,
+      totalBonusMax: 5000,
+      earnedBonusTotal: 0,
+      nextMilestoneDay: 1,
+      nextMilestonePoints: 1000,
+    };
+  }
+
+  return {
+    status: 'none' as const,
+    currentDays: 0,
+    doneToday: false,
+    totalBonusMax: 5000,
+    earnedBonusTotal: 0,
+    nextMilestoneDay: null,
+    nextMilestonePoints: null,
+  };
 }
 
 /**
@@ -277,7 +379,7 @@ async function updateStreaks(db: any, userId: string): Promise<void> {
   const logicalToday = getLogicalDate();
 
   const user = await db.prepare(
-    'SELECT last_action_date, current_streak_days, last_50pt_date, current_50pt_streak_days, last_100pt_date, current_100pt_streak_days, last_300pt_bonus_date, last_500pt_bonus_date, last_1000pt_bonus_date, last_all_category_date FROM users WHERE id = ?'
+    'SELECT last_action_date, current_streak_days, last_50pt_date, current_50pt_streak_days, last_100pt_date, current_100pt_streak_days, last_300pt_bonus_date, last_500pt_bonus_date, last_1000pt_bonus_date, last_all_category_date, comeback_started_date, comeback_last_date, comeback_days FROM users WHERE id = ?'
   ).bind(userId).first();
 
   if (!user) return;
@@ -311,10 +413,48 @@ async function updateStreaks(db: any, userId: string): Promise<void> {
   let newLast500ptBonusDate = user.last_500pt_bonus_date;
   let newLast1000ptBonusDate = user.last_1000pt_bonus_date;
   let newLastAllCategoryDate = user.last_all_category_date;
+  let newComebackStartedDate: string | null = user.comeback_started_date || null;
+  let newComebackLastDate: string | null = user.comeback_last_date || null;
+  let newComebackDays: number = Number(user.comeback_days) || 0;
 
   let updatesRequired = false;
   let bonusPointsTotal = 0;
   let bonusMessages: string[] = [];
+
+  // --- おかえり10日間カムバック判定（元の last_action_date 上書き前に実施） ---
+  const comebackInCooldown = Boolean(
+    user.comeback_started_date && getDaysDifference(user.comeback_started_date, logicalToday) < 30
+  );
+  if (
+    comebackInCooldown &&
+    user.comeback_last_date &&
+    user.comeback_last_date !== logicalToday &&
+    getDaysDifference(user.comeback_last_date, logicalToday) === 1 &&
+    newComebackDays >= 1 &&
+    newComebackDays < 10
+  ) {
+    newComebackDays += 1;
+    newComebackLastDate = logicalToday;
+    updatesRequired = true;
+    const cbPts = COMEBACK_MILESTONES[newComebackDays] || 0;
+    if (cbPts > 0) {
+      bonusPointsTotal += cbPts;
+      bonusMessages.push(`【🎁おかえりDay${newComebackDays}ボーナス＋${cbPts}pt！】`);
+    }
+  } else if (
+    !comebackInCooldown &&
+    user.last_action_date &&
+    user.last_action_date !== logicalToday &&
+    getDaysDifference(user.last_action_date, logicalToday) >= 8
+  ) {
+    newComebackStartedDate = logicalToday;
+    newComebackLastDate = logicalToday;
+    newComebackDays = 1;
+    updatesRequired = true;
+    const cbPts = COMEBACK_MILESTONES[1];
+    bonusPointsTotal += cbPts;
+    bonusMessages.push(`【🎁おかえりDay1ボーナス＋${cbPts}pt！】`);
+  }
 
   // --- 通常ストリーク判定 ---
   if (user.last_action_date !== logicalToday) {
@@ -486,9 +626,9 @@ async function updateStreaks(db: any, userId: string): Promise<void> {
   if (updatesRequired) {
     await db.prepare(`
       UPDATE users 
-      SET last_action_date = ?, current_streak_days = ?, last_50pt_date = ?, current_50pt_streak_days = ?, last_100pt_date = ?, current_100pt_streak_days = ?, last_300pt_bonus_date = ?, last_500pt_bonus_date = ?, last_1000pt_bonus_date = ?, last_all_category_date = ?
+      SET last_action_date = ?, current_streak_days = ?, last_50pt_date = ?, current_50pt_streak_days = ?, last_100pt_date = ?, current_100pt_streak_days = ?, last_300pt_bonus_date = ?, last_500pt_bonus_date = ?, last_1000pt_bonus_date = ?, last_all_category_date = ?, comeback_started_date = ?, comeback_last_date = ?, comeback_days = ?
       WHERE id = ?
-    `).bind(newLastActionDate, newCurrentStreak, newLast50ptDate, newCurrent50ptStreak, newLast100ptDate, newCurrent100ptStreak, newLast300ptBonusDate, newLast500ptBonusDate, newLast1000ptBonusDate, newLastAllCategoryDate, userId).run();
+    `).bind(newLastActionDate, newCurrentStreak, newLast50ptDate, newCurrent50ptStreak, newLast100ptDate, newCurrent100ptStreak, newLast300ptBonusDate, newLast500ptBonusDate, newLast1000ptBonusDate, newLastAllCategoryDate, newComebackStartedDate, newComebackLastDate, newComebackDays, userId).run();
 
     if (bonusPointsTotal > 0) {
       // ポイント付与
@@ -521,13 +661,18 @@ app.get('/api/users', async (c) => {
     // client needs it. (Per-child PIN login was removed; only the parent PIN
     // in app_settings is still used, via /api/parent/verify-pin.)
     const { results } = await c.env.DB.prepare(
-      'SELECT id, name, grade_level, avatar, current_points, created_at, last_action_date, current_streak_days, last_50pt_date, current_50pt_streak_days, last_100pt_date, current_100pt_streak_days, last_300pt_bonus_date, last_500pt_bonus_date, last_1000pt_bonus_date, last_all_category_date, inactivity_penalty_stage, last_penalty_date, penalty_base_date FROM users ORDER BY created_at ASC'
+      'SELECT id, name, grade_level, avatar, current_points, created_at, last_action_date, current_streak_days, last_50pt_date, current_50pt_streak_days, last_100pt_date, current_100pt_streak_days, last_300pt_bonus_date, last_500pt_bonus_date, last_1000pt_bonus_date, last_all_category_date, inactivity_penalty_stage, last_penalty_date, penalty_base_date, comeback_started_date, comeback_last_date, comeback_days FROM users ORDER BY created_at ASC'
     ).all<UserPenaltyRecord>();
 
     const users = [];
     for (const u of (results || [])) {
       const { updatedPoints } = await checkAndApplyInactivityPenalty(c.env.DB, u, logicalToday);
-      users.push({ ...u, current_points: updatedPoints });
+      const cb = computeComebackStatus(u, logicalToday);
+      users.push({
+        ...u,
+        current_points: updatedPoints,
+        comebackEligible: cb.status === 'eligible' || cb.status === 'active',
+      });
     }
 
     return c.json({ success: true, users });
@@ -543,7 +688,7 @@ app.get('/api/users/:id/summary', async (c) => {
     const logicalToday = getLogicalDate();
 
     const user = await c.env.DB.prepare(
-      'SELECT id, current_points, last_action_date, inactivity_penalty_stage, last_penalty_date, penalty_base_date FROM users WHERE id = ?'
+      'SELECT id, current_points, last_action_date, inactivity_penalty_stage, last_penalty_date, penalty_base_date, comeback_started_date, comeback_last_date, comeback_days FROM users WHERE id = ?'
     )
       .bind(userId)
       .first<UserPenaltyRecord>();
@@ -711,6 +856,11 @@ app.get('/api/users/:id/summary', async (c) => {
           claimedWishes,
           penaltyHistory,
         },
+        winterCampaign: {
+          active: isWinterCampaignPeriod(),
+          endDate: '2027-01-11',
+        },
+        comeback: computeComebackStatus(user, logicalToday),
       }
     });
   } catch (err: any) {
