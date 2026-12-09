@@ -75,62 +75,67 @@ export const Header: React.FC<HeaderProps> = ({
   }, [activeTab]);
 
   return (
-    <header className="bg-slate-950/90 border-b border-slate-800 sticky top-0 z-40 backdrop-blur-md pt-[env(safe-area-inset-top)]">
+    <header className="bg-white/95 border-b border-slate-200 sticky top-0 z-40 backdrop-blur-md shadow-sm pt-[env(safe-area-inset-top)]">
       <div className="max-w-7xl mx-auto px-2.5 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-1.5 sm:gap-3">
 
         {/* Brand — owns the left side. Kept shrink-0 so title never truncates on mobile */}
-        <div
+        <button
+          type="button"
           onClick={() => setActiveTab('dashboard')}
-          className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group shrink-0"
+          className="flex items-center gap-1.5 sm:gap-2 cursor-pointer group shrink-0 text-left"
         >
-          <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-cyber-neonCyan to-cyber-neonPurple flex items-center justify-center shadow-glow-cyan group-hover:scale-105 transition-transform shrink-0">
-            <Sparkles className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-slate-950" />
+          <div className="w-7 h-7 sm:w-9 sm:h-9 rounded-xl bg-gradient-to-tr from-sky-600 to-indigo-600 flex items-center justify-center shadow-glow-cyan group-hover:scale-105 transition-transform shrink-0">
+            <Sparkles className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-white keep-white" aria-hidden="true" />
           </div>
-          <span className="font-mono font-black text-xs min-[390px]:text-sm sm:text-xl tracking-tight sm:tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyber-neonCyan via-white to-cyber-neonPurple whitespace-nowrap">
+          <span className="font-mono font-black text-xs min-[390px]:text-sm sm:text-xl tracking-tight sm:tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-sky-700 via-blue-700 to-indigo-700 whitespace-nowrap">
             INCENTI QUEST
           </span>
-        </div>
+        </button>
 
         {/* Controls: user badge, points badge, parent mode, logout */}
         <div className="flex items-center gap-1 sm:gap-2.5 shrink-0 min-w-0">
           {currentUser && !isParentMode && (
             <>
               {/* User Name Badge */}
-              <div
+              <button
+                type="button"
                 onClick={() => setActiveTab('dashboard')}
-                className="glass-card px-1.5 sm:px-2.5 py-1 rounded-2xl border border-slate-700/80 flex items-center gap-1 cursor-pointer hover:border-slate-500 transition-all shrink-0 max-w-[55px] min-[390px]:max-w-[70px] sm:max-w-[130px]"
+                className="bg-slate-100 hover:bg-slate-200 px-1.5 sm:px-2.5 py-1 rounded-2xl border border-slate-300 flex items-center gap-1 cursor-pointer transition-all shrink-0 max-w-[55px] min-[390px]:max-w-[70px] sm:max-w-[130px]"
                 title={`ログイン中: ${currentUser.name}`}
               >
-                <span className="text-xs shrink-0">{currentUser.avatar || '⚡'}</span>
-                <span className="text-xs font-bold text-slate-200 truncate">{currentUser.name}</span>
-              </div>
+                <span className="text-xs shrink-0" aria-hidden="true">{currentUser.avatar || '⚡'}</span>
+                <span className="text-xs font-bold text-slate-900 truncate">{currentUser.name}</span>
+              </button>
 
               {/* Points Badge */}
-              <div
+              <button
+                type="button"
                 onClick={() => setActiveTab('wishlist')}
-                className="glass-card px-1.5 sm:px-3 py-1 rounded-2xl border border-amber-500/40 flex items-center gap-1 sm:gap-1.5 cursor-pointer hover:border-amber-400 transition-all shadow-glow-gold shrink-0"
+                className="bg-amber-50 hover:bg-amber-100 px-1.5 sm:px-3 py-1 rounded-2xl border border-amber-400 flex items-center gap-1 sm:gap-1.5 cursor-pointer transition-all shadow-glow-gold shrink-0 text-left"
+                title="交換所を開く"
               >
-                <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-400 shrink-0" />
+                <Trophy className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-700 shrink-0" aria-hidden="true" />
                 <div className="flex flex-col">
-                  <span className="hidden sm:block text-xs text-slate-400 font-bold leading-none">ポイント</span>
-                  <span className="text-xs sm:text-base font-black font-mono text-amber-400 leading-tight whitespace-nowrap">
+                  <span className="hidden sm:block text-xs text-slate-600 font-bold leading-none">ポイント</span>
+                  <span className="text-xs sm:text-base font-black font-mono text-amber-700 leading-tight whitespace-nowrap">
                     {currentUser.current_points.toLocaleString()}<span className="text-xs font-normal ml-0.5">pt</span>
                   </span>
                 </div>
-              </div>
+              </button>
             </>
           )}
 
           <button
+            type="button"
             onClick={onToggleParentMode}
             className={`p-1.5 sm:px-2.5 sm:py-1 rounded-xl text-xs font-bold transition-all flex items-center gap-1 shrink-0 ${
               isParentMode
-                ? 'bg-amber-500 text-slate-950 shadow-glow-gold animate-pulse'
-                : 'bg-slate-900 text-slate-400 border border-slate-800 hover:text-white'
+                ? 'bg-amber-700 text-white keep-white shadow-glow-gold'
+                : 'bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 hover:text-slate-900'
             }`}
             title={isParentMode ? '保護者モードを終了' : '保護者モードに切り替え'}
           >
-            <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+            <ShieldCheck className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
             {/* Icon-only on mobile while the points badge is competing for width;
                 in parent mode the badge is hidden, so the label always fits. */}
             <span className={`whitespace-nowrap ${isParentMode ? '' : 'hidden sm:inline'}`}>
@@ -139,11 +144,12 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           <button
+            type="button"
             onClick={onLogout}
-            className="flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1 rounded-xl text-xs font-bold text-slate-400 hover:text-white bg-slate-900 border border-slate-800 hover:border-slate-700 transition-all shrink-0"
+            className="flex items-center gap-1 p-1.5 sm:px-2.5 sm:py-1 rounded-xl text-xs font-bold text-slate-700 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition-all shrink-0"
             title="ログアウト"
           >
-            <LogOut className="w-3.5 h-3.5" />
+            <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
             <span className="hidden sm:inline">ログアウト</span>
           </button>
         </div>
@@ -151,7 +157,7 @@ export const Header: React.FC<HeaderProps> = ({
 
       {/* Horizontal Scrollable Navigation Action Bar (Hidden in Parent Mode) */}
       {!isParentMode && (
-        <div className="bg-slate-900/90 border-t border-slate-800/80 px-2 sm:px-4">
+        <div className="bg-slate-50/95 border-t border-slate-200 px-2 sm:px-4">
           {/* no-swipe: this strip scrolls horizontally itself. Without it a
               swipe here would scroll the strip natively *and* change tabs, and
               the momentum scroll would then fight the programmatic scroll above. */}
@@ -166,8 +172,8 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => setActiveTab('dashboard')}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
                 activeTab === 'dashboard'
-                  ? 'bg-slate-800 text-white border border-slate-700 shadow-md font-black ring-2 ring-slate-600'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-slate-800 text-white keep-white border border-slate-900 shadow-sm font-black'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200/70'
               }`}
             >
               📊 ホーム
@@ -178,8 +184,8 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => setActiveTab('quiz')}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 ${
                 activeTab === 'quiz'
-                  ? 'bg-cyan-500 text-slate-950 border-2 border-cyan-300 shadow-glow-cyan font-black'
-                  : 'text-cyan-300 hover:text-white bg-cyan-950/60 border border-cyan-500/40'
+                  ? 'bg-sky-700 text-white keep-white border-2 border-sky-800 shadow-glow-cyan font-black'
+                  : 'text-sky-800 hover:bg-sky-100 bg-sky-50 border border-sky-300'
               }`}
             >
               <span>🧠 クイズ</span>
@@ -190,8 +196,8 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => onOpenInputReviewModal('input_book')}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 ${
                 activeTab === 'input_book'
-                  ? 'bg-purple-500 text-white border-2 border-purple-300 shadow-glow-purple font-black'
-                  : 'text-purple-300 hover:text-white bg-purple-950/60 border border-purple-500/40'
+                  ? 'bg-purple-700 text-white keep-white border-2 border-purple-800 shadow-glow-purple font-black'
+                  : 'text-purple-800 hover:bg-purple-100 bg-purple-50 border border-purple-300'
               }`}
             >
               <span>📚 読書・映画</span>
@@ -202,8 +208,8 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={onOpenTrainingModal}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 ${
                 activeTab === 'training'
-                  ? 'bg-emerald-500 text-slate-950 border-2 border-emerald-300 shadow-glow-emerald font-black'
-                  : 'text-emerald-300 hover:text-white bg-emerald-950/60 border border-emerald-500/40'
+                  ? 'bg-emerald-700 text-white keep-white border-2 border-emerald-800 shadow-glow-emerald font-black'
+                  : 'text-emerald-800 hover:bg-emerald-100 bg-emerald-50 border border-emerald-300'
               }`}
             >
               <span>🏋️‍♂️ 運動</span>
@@ -215,8 +221,8 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={onOpenEatRiceModal}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 ${
                   activeTab === 'eat_rice'
-                    ? 'bg-amber-500 text-slate-950 border-2 border-amber-300 shadow-glow-gold font-black'
-                    : 'text-amber-300 hover:text-white bg-amber-950/60 border border-amber-500/40'
+                    ? 'bg-amber-700 text-white keep-white border-2 border-amber-800 shadow-glow-gold font-black'
+                    : 'text-amber-800 hover:bg-amber-100 bg-amber-50 border border-amber-300'
                 }`}
               >
                 <span>🍚🥩 食べて稼ぐ</span>
@@ -229,8 +235,8 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={onOpenHouseworkModal}
                 className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 ${
                   activeTab === 'housework'
-                    ? 'bg-amber-500 text-slate-950 border-2 border-amber-300 shadow-glow-gold font-black'
-                    : 'text-amber-300 hover:text-white bg-amber-950/60 border border-amber-500/40'
+                    ? 'bg-amber-700 text-white keep-white border-2 border-amber-800 shadow-glow-gold font-black'
+                    : 'text-amber-800 hover:bg-amber-100 bg-amber-50 border border-amber-300'
                 }`}
               >
                 <span>🧹 家事で稼ぐ</span>
@@ -242,8 +248,8 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => setActiveTab('streak_bonus_info')}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 ${
                 activeTab === 'streak_bonus_info'
-                  ? 'bg-rose-500 text-white border-2 border-rose-300 shadow-glow-rose font-black'
-                  : 'text-rose-300 hover:text-white bg-rose-950/60 border border-rose-500/40'
+                  ? 'bg-rose-700 text-white keep-white border-2 border-rose-800 shadow-sm font-black'
+                  : 'text-rose-800 hover:bg-rose-100 bg-rose-50 border border-rose-300'
               }`}
             >
               <span>🔥 連続ボーナス</span>
@@ -254,8 +260,8 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => setActiveTab('action-logs')}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
                 activeTab === 'action-logs'
-                  ? 'bg-slate-800 text-white border border-slate-600 font-black ring-2 ring-slate-600'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-slate-800 text-white keep-white border border-slate-900 font-black'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200/70'
               }`}
             >
               📅 履歴
@@ -266,8 +272,8 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => setActiveTab('wishlist')}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
                 activeTab === 'wishlist'
-                  ? 'bg-amber-500/30 text-amber-300 border-2 border-amber-400 shadow-glow-gold font-black'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-amber-700 text-white keep-white border-2 border-amber-800 shadow-glow-gold font-black'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-amber-50'
               }`}
             >
               🎁 交換所
@@ -278,8 +284,8 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => setActiveTab('rivals')}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
                 activeTab === 'rivals'
-                  ? 'bg-cyber-neonCyan/30 text-cyber-neonCyan border-2 border-cyber-neonCyan shadow-glow-cyan font-black'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-indigo-700 text-white keep-white border-2 border-indigo-800 shadow-glow-cyan font-black'
+                  : 'text-slate-700 hover:text-slate-900 hover:bg-indigo-50'
               }`}
             >
               ⚔️ ライバル

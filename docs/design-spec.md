@@ -152,7 +152,7 @@ $ npx wrangler d1 execute quest-db --remote --command "SELECT category, points, 
 ## 6. 実装タスクチェックリスト（1タスク1コミット・各400行未満）
 - [x] T1a: HTML / manifest / Tailwind / CSS リマップ基盤 (`index.html`, `public/manifest.webmanifest`, `tailwind.config.js`, `src/frontend/index.css`) / 完了条件: `verify.sh dev` PASS & AC-4 CSS/コントラスト確認
 - [x] T1b: ルートラッパー・SVG ライト調整 (`src/frontend/main.tsx`, `src/frontend/App.tsx`, `src/frontend/components/DailyChart.tsx`, `src/frontend/components/ActivityInsightsCard.tsx`) / 完了条件: `verify.sh dev` PASS
-- [ ] T2: ヘッダー・ログイン・バナー刷新＋LP導線 (`src/frontend/components/Header.tsx`, `src/frontend/components/LoginSelectScreen.tsx`, `src/frontend/components/ComebackCampaignBanner.tsx`, `src/frontend/components/Dashboard.tsx`) / 完了条件: `verify.sh dev` PASS
+- [x] T2: ヘッダー・ログイン・バナー刷新＋LP導線 (`src/frontend/components/Header.tsx`, `src/frontend/components/LoginSelectScreen.tsx`, `src/frontend/components/ComebackCampaignBanner.tsx`, `src/frontend/components/Dashboard.tsx`) / 完了条件: `verify.sh dev` PASS
 - [ ] T3a: 冬休みキャンペーン特設LP コンポーネント (`src/frontend/components/WinterCampaignLP.tsx`) / 完了条件: `verify.sh dev` PASS (差分 < 400 行)
 - [ ] T3b: マルチページ設定 & `/winter/` エントリ (`vite.config.ts`, `winter/index.html`, `src/frontend/winter-main.tsx`) / 完了条件: `verify.sh dev` PASS かつ `dist/winter/index.html` & `dist/assets/index-*.js` 生成 (AC-1 / AC-2)
 
