@@ -4,6 +4,7 @@ import { Banknote, X, AlertTriangle } from 'lucide-react';
 import { DailyChart } from './DailyChart';
 import { PersonalStreakCard } from './PersonalStreakCard';
 import { ActivityInsightsCard } from './ActivityInsightsCard';
+import { ComebackCampaignBanner } from './ComebackCampaignBanner';
 import { todayLocalDateStr } from '../dateUtils';
 
 interface DashboardProps {
@@ -131,6 +132,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
           </button>
         </div>
       )}
+
+      {/* 🎁 冬休みスロット2倍 ＆ おかえり10日間カムバックキャンペーン */}
+      <ComebackCampaignBanner userSummary={userSummary} onNavigate={onNavigate} />
 
       {/* 1. BLOCK 1 (TOP HERO CARD): 自分専用の連続記録 ＆ 全カテゴリ制覇 */}
       <PersonalStreakCard

@@ -210,9 +210,10 @@ export const App: React.FC = () => {
           setIsRegisterModalOpen(true);
         }
       } else {
+        const body = await uRes.text();
+        console.error('[USERS] failed', uRes.status, body);
         setUsers([]);
         setCurrentUser(null);
-        setIsRegisterModalOpen(true);
       }
 
       if (wRes.ok) {

@@ -74,9 +74,16 @@ export const LoginSelectScreen: React.FC<LoginSelectScreenProps> = ({
                     <h3 className="text-sm sm:text-base font-black text-white group-hover:text-cyber-neonCyan transition-colors truncate">
                       {user.name}
                     </h3>
-                    <span className="text-[10px] bg-slate-800/90 text-slate-300 font-mono px-1.5 py-0.5 rounded border border-slate-700/60 inline-block">
-                      {user.grade_level === 'high_3' ? '高3' : user.grade_level === 'junior_1' ? '中1' : 'その他'}
-                    </span>
+                    <div className="flex items-center justify-center gap-1 flex-wrap">
+                      <span className="text-[10px] bg-slate-800/90 text-slate-300 font-mono px-1.5 py-0.5 rounded border border-slate-700/60 inline-block">
+                        {user.grade_level === 'high_3' ? '高3' : user.grade_level === 'junior_1' ? '中1' : 'その他'}
+                      </span>
+                      {user.comebackEligible && (
+                        <span className="text-[10px] bg-amber-500/20 text-amber-300 font-black px-1.5 py-0.5 rounded border border-amber-400/50 inline-block animate-pulse">
+                          🎁 復帰+5,000pt
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div className="pt-2 border-t border-slate-800/80 flex items-center justify-between text-[11px] sm:text-xs text-slate-400 font-mono">
