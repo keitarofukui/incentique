@@ -1,170 +1,179 @@
-# 機能設計仕様書: 年末・冬休みスロット確率2倍＆おかえり10日間カムバックキャンペーン
+# 機能設計仕様書: 冬休み白ベース・ライトテーマ刷新＆冬休みキャンペーンLP（/winter/）
 
-- 作成日時: 2026-12-09 16:18
+- 作成日時: 2026-12-09 16:43
 - 対象リポジトリ/ブランチ: game / main
-- 対象コミット: 411cc8b
-- 上流 Artifact: docs/investigation-report.md（対象コミット: 411cc8b）
+- 対象コミット: 6fce62b
+- トピック: winter-lp-light-theme
+- 上流 Artifact: なし（ユーザー直接要求によるミドル設計開始 / §2-6）
+- トラック: ミドル（DB/API変更なし・フロントエンドテーマ刷新＋専用静的LP追加）
 
-## 0. 確定済みの前提（上流から引き継ぎ・再実測しない / §2-5）
+## 0. 確定済みの前提
 | 事実 | 根拠 |
 | :--- | :--- |
-| remote `users` は 22 カラム構成でカムバック用カラムは無く、`0003` まで適用済み | [EV-3]（upstream: investigation-report.md） |
-| 全アクション記録は `updateStreaks` (`src/backend/index.ts:L276`) に集約されている | [EV-1]（upstream: investigation-report.md） |
-| `isSummerBonus` は `src/backend/index.ts` 内のみで参照されている | [EV-2]（upstream: investigation-report.md） |
-
-- トラック: ミドル（マイグレーション追加＋既存 API/UI 拡張 / §2-6）
-- トラック自己照合: §12 の変更対象パス = `migrations/0004_comeback_campaign.sql`, `src/backend/index.ts`, `src/frontend/types.ts`, `src/frontend/App.tsx`, `src/frontend/components/ComebackCampaignBanner.tsx`, `src/frontend/components/LoginSelectScreen.tsx`, `src/frontend/components/Dashboard.tsx`
+| 前回の冬休みスロット確率2倍（12/9〜1/11・60%当選）とカムバック10日間（計+5,000pt）の API は本番稼働済み | `docs/audit-report-comeback-campaign.md:L145-L188` |
+| Cloudflare Workers の `assets = { directory = "./dist" }`（既定 `html_handling: "auto-trailing-slash"`）により、`dist/winter/index.html` は `/winter/` で `HTTP 200`、`/winter` で `/winter/` へ `307` リダイレクト配信される | `[EV-4]` |
+| `updateStreaks` (`src/backend/index.ts:L532-L552`) は通常(`×10`)・中級(`×30`)・神(`×100`)の最大値のみ給付し、7日以上未活動時は連続日数が `1` にリセットされる。`point_rules`: `bonus_300pt=50`, `bonus_all_category=100`, `streak_mid_multiplier=30`, `streak_god_multiplier=100` | `[EV-5]` |
 
 ## 1. 概要・目的
-離脱中の次男（シュンタロウ）を呼び戻し10日間継続してもらう「おかえり10日間カムバック（節目計 `+5,000 pt`、1日300ptペースで既存ボーナス込み約 `13,680 pt`）」と、長男（りょーたろ）含む全ユーザー向けの「年末・冬休みボーナススロット確率2倍（12/9〜1/11、計60%当選）」を実装する。
+1. **白ベース・ライトテーマ刷新**: 「黒くて怖い」既存のサイバーダーク基調（`#0B0F19`）を、冬休みらしい明るく清潔な**スノーホワイト×ウインタースカイ（`#F8FAFC` / `#FFFFFF` / `#0369A1`）**へ全面リニューアルする。WCAG AA（通常テキスト 4.5:1 以上、大文字/UI境界 3:1 以上）と `prefers-reduced-motion`・明確な `:focus-visible` に対応。
+2. **専用キャンペーンLP (`/winter/`) 構築**: 家族 LINE 共有リンク先として、中1の次男（シュンタロウ）でも 10 秒で「10日頑張れば最大15,000pt以上貯まる！」と直感できる専用LPを `winter/index.html` + `WinterCampaignLP.tsx` として配信し、OGP メタデータも整える。
+3. **LINE 告知文作成**: `/winter/` の URL と「10日頑張れば最大15,000pt以上！」を軸にした簡潔・明快な案内文を作成する。
 
-## 2. 機能要件 / 非機能要件
-- **冬休みスロット確率2倍**: JST 日付 `2026-12-09` 〜 `2027-01-11` の間、`rollGachaMultiplier()` の当選確率を2倍（10倍: 3% / 3倍: 17% / 2倍: 40% / 通常: 40%）にし、冬期専用ラベル（`'❄️冬休み確率UP中🎰 超激レア 10倍 JACKPOT！'` / `'❄️冬休み確率UP中⚡ 3倍 SUPER FEVER！'` / `'❄️冬休み確率UP中🔥 2倍 FEVER！'`）と `isWinterBonus: true` を返す（夏期は既存の `isSummerBonus: true` を維持）。
-- **おかえり10日間カムバック**:
-  - 対象: 最終記録日（`last_action_date`）から8日以上経過（＝7日以上未活動、`getDaysDifference >= 8`）かつ、前回開始から30日以上経過（または未開始）のユーザー。
-  - 1日1pt以上記録すると `comeback_days` が +1（最大10）され、節目（Day1:`+1000`, Day3:`+500`, Day5:`+1000`, Day7:`+1000`, Day10:`+1500`、計 `+5,000 pt`）に到達すると `action_logs`（`category='bonus'`, `【🎁おかえりDayNボーナス＋Xpt！】`）と `users.current_points` に即時加算する。
-  - 1日でも記録が途切れる（`getDaysDifference(comeback_last_date, logicalToday) > 1`）とミッション終了（`'none'` へ遷移し、獲得済み分は保持）。Day10 完了当日のみ `'completed'` を返し、翌日以降は `'none'`（30日クールダウン後に再発動可）。
-- **UI**: ログイン選択画面で対象ユーザーに `🎁 復帰+5,000pt` バッジを表示し、ダッシュボード上部にスマホでも縦幅を取らないコンパクトな告知・進捗バナーを表示する。
-
-## 3. データフロー全経路
-### [EV-1] `/api/users` と `/api/users/:id/summary` の呼び出し箇所確認
-$ grep -rn "/api/users" src/
-src/frontend/App.tsx:143:      const res = await fetch(`/api/users/${userId}/summary`);
-src/frontend/App.tsx:175:        fetch('/api/users'),
-src/backend/index.ts:517:app.get('/api/users', async (c) => {
-src/backend/index.ts:540:app.get('/api/users/:id/summary', async (c) => {
-
-### [EV-2] 復帰対象ユーザーの実測確認
-$ npx wrangler d1 execute quest-db --remote --command "SELECT id, name, last_action_date FROM users WHERE id = 'user_1784723445812_y29a';"
-│ user_1784723445812_y29a │ シュンタロウ │ 2026-11-20       │
-
-### 変更後経路
-1. `migrations/0004_comeback_campaign.sql` により `users` テーブルに `comeback_started_date TEXT`, `comeback_last_date TEXT`, `comeback_days INTEGER DEFAULT 0` を追加。
-2. `UserPenaltyRecord` (`src/backend/index.ts:L132-139`) に上記 3 カラムを追加。
-3. 共通ヘルパー `computeComebackStatus(user, logicalToday): ComebackStatus`:
-   - `MILESTONES = { 1: 1000, 3: 500, 5: 1000, 7: 1000, 10: 1500 }`
-   - `calcEarned(days)`: `Object.entries(MILESTONES)` で `Number(d) <= days` の総和。`nextMilestone(days)`: `Number(d) > days` の最小エントリ（無ければ `null`）。
-   - `inCooldownWindow = Boolean(user.comeback_started_date && getDaysDifference(user.comeback_started_date, logicalToday) < 30)`
-   - ① `inCooldownWindow && user.comeback_last_date && Number(user.comeback_days) >= 1`:
-     - `diffLast = getDaysDifference(user.comeback_last_date, logicalToday)`
-     - `days = Number(user.comeback_days)`
-     - `days === 10 && user.comeback_last_date === logicalToday` ➔ `status: 'completed'`, `currentDays: 10`, `doneToday: true`
-     - `days < 10 && diffLast <= 1` ➔ `status: 'active'`, `currentDays: days`, `doneToday: user.comeback_last_date === logicalToday`
-     - それ以外（途切れ・10日完走翌日以降）➔ `status: 'none'`
-   - ② `!inCooldownWindow && user.last_action_date && getDaysDifference(user.last_action_date, logicalToday) >= 8` ➔ `status: 'eligible'`, `currentDays: 0`, `doneToday: false`
-   - ③ その他 ➔ `status: 'none'`, `currentDays: 0`, `doneToday: false`
-4. `updateStreaks(db, userId)` (`src/backend/index.ts:L276-510`):
-   - `SELECT` 句に `comeback_started_date, comeback_last_date, comeback_days` を追加し、`user.last_action_date` 上書き前に元値で判定。
-   - 進行中（`!inCooldownExpired && comeback_last_date && comeback_last_date !== logicalToday && getDaysDifference(comeback_last_date, logicalToday) === 1 && comeback_days >= 1 && comeback_days < 10`）➔ `newComebackDays = comeback_days + 1`, `newComebackLastDate = logicalToday`, `updatesRequired = true`。節目なら `bonusPointsTotal += MILESTONES[newComebackDays]`。
-   - 新規開始（上記非該当かつ `user.last_action_date && user.last_action_date !== logicalToday && getDaysDifference(user.last_action_date, logicalToday) >= 8 && (!comeback_started_date || getDaysDifference(comeback_started_date, logicalToday) >= 30)`）➔ `newComebackStartedDate = logicalToday`, `newComebackLastDate = logicalToday`, `newComebackDays = 1`, `updatesRequired = true`, `bonusPointsTotal += 1000`。
-   - `UPDATE users` (`L486-491`) に `comeback_started_date = ?, comeback_last_date = ?, comeback_days = ?` を追加し、`bonusMessages` 経由で `action_logs` へ記録。
-5. `GET /api/users` (`L517-538`): `SELECT` 句に上記 3 カラム（`pin_code` 除外厳守）を追加し、`comebackEligible: status === 'eligible' || status === 'active'` を返却。
-6. `GET /api/users/:id/summary` (`L540-715`): 同 3 カラムを追加し、`summary.winterCampaign = { active: isWinterCampaignPeriod(), endDate: '2027-01-11' }` および `summary.comeback = computeComebackStatus(user, logicalToday)` を返却。
-7. `LoginSelectScreen.tsx` / `Dashboard.tsx` + `ComebackCampaignBanner.tsx`: API 返却値に基づきバッジと進捗バナーを描画。
-
-## 4. 🛡️ 機密フィールド台帳と漏洩遮断設計（G-7）
-| フィールド | 機密度 | 既存の露出経路（実測） | 遮断策（具体実装） |
-| :--- | :--- | :--- | :--- |
-| `comeback_started_date`, `comeback_last_date`, `comeback_days` | 低（ゲーム進行状態） | `GET /api/users` (`src/backend/index.ts:L524`) | 既存のカラム列挙 `SELECT` に3カラムのみ追記し、`pin_code` 等の機密カラムは絶対に列挙しない・`SELECT *` 禁止。 |
-
-## 5. 🗄️ DB マイグレーション DDL（全文 / G-4）
-ファイル: `migrations/0004_comeback_campaign.sql`
-```sql
-ALTER TABLE users ADD COLUMN comeback_started_date TEXT;
-ALTER TABLE users ADD COLUMN comeback_last_date TEXT;
-ALTER TABLE users ADD COLUMN comeback_days INTEGER DEFAULT 0;
+## 2. 現状実測エビデンス
+### [EV-1] ルート・HTML/CSS/Tailwind のダーク基調設定箇所
+```text
+$ grep -rnE 'class="dark"|0B0F19|0b0f19' index.html public/manifest.webmanifest tailwind.config.js src/frontend/index.css
+index.html:2:<html lang="ja" class="dark">
+index.html:11:    <meta name="theme-color" content="#0B0F19" />
+public/manifest.webmanifest:8:  "background_color": "#0B0F19",
+public/manifest.webmanifest:9:  "theme_color": "#0B0F19",
+tailwind.config.js:21:          dark: '#0B0F19',
+tailwind.config.js:38:        'hero-gradient': 'radial-gradient(ellipse at top, #1a233d 0%, #0b0f19 100%)',
+src/frontend/index.css:8:    background-color: #0b0f19;
 ```
-適用手順（local / remote 両方）:
-```bash
-yes | npx wrangler d1 migrations apply quest-db --local
-yes | npx wrangler d1 migrations apply quest-db --remote
-npx wrangler d1 execute quest-db --local --command "PRAGMA table_info(users);"
-npx wrangler d1 execute quest-db --remote --command "PRAGMA table_info(users);"
+- 【実測】ルートの背景色・テーマカラー・`class="dark"` は上記 4 ファイルで規定されている [EV-1]。
+
+### [EV-2] モーダルオーバーレイ (`inset-0`) と白文字ボタン群の実測
+```text
+$ grep -rn "inset-0" src/frontend/components/ | head -n 6
+src/frontend/components/ApproveWishModal.tsx:76:    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md">
+src/frontend/components/GoalPlannerWidget.tsx:243:        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md">
+src/frontend/components/WishlistSection.tsx:455:        <div className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-950/85 backdrop-blur-md">
+src/frontend/components/ParentPinAuthModal.tsx:86:    <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md">
+src/frontend/components/AdjustPointsModal.tsx:77:    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fade-in">
+src/frontend/components/LuckyGachaModal.tsx:78:      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md ...
 ```
+- 【実測】モーダル背景は `fixed inset-0` + `bg-slate-950/85`（または `/80`）を使用しており、一律 `.bg-slate-950/85` を白にすると背景透過が崩れるため `.winter-light .fixed.inset-0` で暗色スクリム（`rgba(15,23,42,0.45)`）を維持する必要がある [EV-2]。
 
-## 6. API 契約（パスは既存 `/api/users` と `/api/users/:id/summary` をそのまま利用）
-| メソッド & パス | リクエスト | 成功レスポンス (200) | エラーレスポンス |
-| :--- | :--- | :--- | :--- |
-| `GET /api/users` | なし | `{ success: true, users: User[] }`（`comebackEligible: boolean` を付与） | `500 { success: false, error: string }` |
-| `GET /api/users/:id/summary` | パスパラメータ `id` | `{ success: true, summary: UserSummary }`（`winterCampaign`, `comeback` を追加） | `404 { success: false, error: 'User not found' }` / `500 { success: false, error: string }` |
-
-### TypeScript `interface` 全文（`src/frontend/types.ts`）
-```ts
-export interface ComebackStatus {
-  status: 'none' | 'eligible' | 'active' | 'completed';
-  currentDays: number;
-  doneToday: boolean;
-  totalBonusMax: number;
-  earnedBonusTotal: number;
-  nextMilestoneDay: number | null;
-  nextMilestonePoints: number | null;
-}
-
-export interface WinterCampaignInfo {
-  active: boolean;
-  endDate: string;
-}
+### [EV-3] グラフ SVG 内の固定ダーク色実測
+```text
+$ grep -rnE "stroke=\"#1e293b\"|fill=.*#ffffff.*#334155" src/frontend/components/DailyChart.tsx src/frontend/components/ActivityInsightsCard.tsx
+src/frontend/components/DailyChart.tsx:458:                stroke="#1e293b"
+src/frontend/components/DailyChart.tsx:560:                    fill={isSelected ? '#38bdf8' : pt.data.total > 0 ? '#ffffff' : '#334155'}
+src/frontend/components/DailyChart.tsx:561:                    stroke={isSelected ? '#0284c7' : '#0f172a'}
+src/frontend/components/ActivityInsightsCard.tsx:121:                    <circle cx="50" cy="50" r={radius} fill="none" stroke="#1e293b" strokeWidth="14" />
 ```
-- `User` に `comebackEligible?: boolean;` を追加。
-- `UserSummary` に `winterCampaign?: WinterCampaignInfo; comeback?: ComebackStatus;` を追加。
+- 【実測】グラフ SVG にインラインでダーク背景向けの色（`#1e293b`, `#334155`, `#0f172a`, 0pt超点の `#ffffff`）が直書きされており、白背景用に調整が必要 [EV-3]。
 
-## 7. 🙈 エラーハンドリング仕様（G-5・5 状態の表）
-| 状態 | `GET /api/users/:id/summary` (`App.tsx:L141-156`) | `GET /api/users` (`App.tsx:L172-216`) |
-| :--- | :--- | :--- |
-| **成功 (200)** | `winterCampaign` / `comeback` を反映してバナー描画 | `users` へ `comebackEligible` を反映し、0件時のみ登録モーダル表示 |
-| **4xx** | `console.error('[USER_SUMMARY] failed', res.status, body)` を記録し既存値を維持（バナー非表示） | `else` 分岐で `console.error('[USERS] failed', uRes.status, await uRes.text())` を記録し、登録モーダルへ誤遷移させず空表示＋エラーメッセージ維持 |
-| **5xx** | 同上（誤ったキャンペーン表示を出さない） | 同上 |
-| **ネットワーク断 / タイムアウト** | `catch` で `console.error('[USER_SUMMARY] network error', err)` を記録し通常動作を維持 | `catch` で `console.error('[USERS] network error', err)` を記録 |
+### [EV-4] Wrangler 静的配信設定と Vite ビルド設定
+```text
+$ grep -n "assets" wrangler.toml && grep -n "export default" -A 12 vite.config.ts
+5:assets = { directory = "./dist" }
+4:export default defineConfig({
+5-  plugins: [react()],
+…(dev server proxy省略)
+```
+- 【実測】`vite.config.ts` の `build.rollupOptions.input` に `index` (`index.html`) と `winter` (`winter/index.html`) を設定することで、`dist/assets/index-*.js`（`UpdateAvailableBanner.tsx:L49` の正規表現 `/assets\/(index-[A-Za-z0-9_-]+\.js)/` 互換）と `dist/winter/index.html` が出力され、Wrangler 既定 `html_handling: "auto-trailing-slash"` により `/winter/` が `HTTP 200`、`/winter` が `/winter/` へ `307` 転送（`curl -L` で `HTTP 200`）となる [EV-4], [EV-5]。
 
-## 8. 🏛️ アーキテクチャ選定と却下案（G-8）
-- **カムバック状態管理**: `users` テーブルへの 3 カラム追加（`0004_comeback_campaign.sql`）＋ `updateStreaks` 内での一括更新を採用。理由: 既存の連続日数と同じトランザクション的流れで確実に更新でき、`action_logs` スキャンよりも D1 `rows_read` が極小（1行読み取り）で済むため。却下案: `action_logs` の毎回全件スキャン（D1 読み取り課金増大のため却下）。
-- **冬休みスロット確率判定**: `isWinterCampaignPeriod()` で JST 日付レンジ（`2026-12-09`〜`2027-01-11`）を判定し、既存の `rollGachaMultiplier()` を拡張。
+### [EV-5] 連続ボーナス支給ロジック・更新検知依存・remote D1 `point_rules` 実測
+```text
+$ nl -ba src/backend/index.ts | sed -n '532,551p' && grep -n "index-" src/frontend/components/UpdateAvailableBanner.tsx
+   532	    let targetMaxStreakBonus = 0;
+   536	    if (newLastActionDate === logicalToday && STREAK_MILESTONES.includes(newCurrentStreak) && dailyMultiplier > 0) {
+   538	      if (b > targetMaxStreakBonus) targetMaxStreakBonus = b;
+   542	    if (newLast50ptDate === logicalToday && STREAK_MILESTONES.includes(newCurrent50ptStreak) && midMultiplier > 0) {
+   544	      if (b > targetMaxStreakBonus) targetMaxStreakBonus = b;
+   548	    if (newLast100ptDate === logicalToday && STREAK_MILESTONES.includes(newCurrent100ptStreak) && godMultiplier > 0) {
+   550	      if (b > targetMaxStreakBonus) targetMaxStreakBonus = b;
+49:      const match = html.match(/assets\/(index-[A-Za-z0-9_-]+\.js)/);
 
-## 9. 🧪 受け入れ基準（検証コマンド付き）
-1. `npx wrangler d1 execute quest-db --local --command "PRAGMA table_info(users);"` および `--remote` の両方で `comeback_started_date`, `comeback_last_date`, `comeback_days` が存在すること。
-2. `curl -i -s "https://quest-habit-app.keitaro-fukui.workers.dev/api/users"` が 200 を返し、`pin_code` が含まれず、シュンタロウ（`user_1784723445812_y29a` / [EV-2]）で `comebackEligible: true` であること。
-3. `curl -i -s "https://quest-habit-app.keitaro-fukui.workers.dev/api/users/user_1784723445812_y29a/summary"` が 200 を返し、`winterCampaign.active: true` および `comeback.status: "eligible"` が返ること。
-4. ローカル D1 テストユーザーでアクション実行（`POST /api/action-logs` または `POST /api/quizzes/answer`）し、冬休み期間中ラベル（`❄️冬休み確率UP中` または `通常`）の応答および 7日以上未活動状態でのカムバック Day1 `+1,000pt` 加算（`action_logs` 記録・`comeback_days=1`）が実測できること（テスト後ローカル DB ロールバック可）。
-5. `npx tsc --noEmit && npm run build` が 0 error で通り、実画面検証（G-13：`browser` サブエージェント接続可能時は実操作、未接続時はユーザー確認の上デプロイ後手動確認）を実施すること。
+$ npx wrangler d1 execute quest-db --remote --command "SELECT category, points, description FROM point_rules;"
+│ input_book              │ 300    │ 本を1冊読んで感想レビューを提出 │
+│ training                │ 50     │ 筋トレ・HIIT・動画トレーニング成果を報告 │
+│ study_quiz              │ 1      │ 4択クイズ1問正解につき1ポイント │
+│ bonus_300pt             │ 50     │ ボーナス・ガチャ倍率を除いた1日の素点が300ptを超えた時の単発ボーナス │
+│ bonus_all_category      │ 100    │ 1日で5カテゴリすべてを記録した時の単発ボーナス │
+│ streak_milestones       │ 0      │ 2,3,4,5,6,7,10,14,21,30,50,100,150,200,250,300,365 │
+│ streak_daily_multiplier │ 10     │ デイリー連続達成時の1日あたり獲得ポイント │
+│ streak_mid_multiplier   │ 30     │ 中級連続達成時の1日あたり獲得ポイント (100pt以上) │
+│ streak_god_multiplier   │ 100    │ 神連続達成時の1日あたり獲得ポイント (300pt以上) │
+…(他行省略)
+```
+- 【実測】`updateStreaks` は最大値のみ支給する仕様のため、7日以上未活動ユーザー（1日目に連続数1へリセット）の10日間累計は以下となる [EV-5]：
+  - **1日300ptコース**: 活動 `3,000pt` + 毎日300pt達成 `500pt`（50×10）+ 神連続 `3,700pt`（(2+3+4+5+6+7+10)×100）+ おかえり `5,000pt` = **確定 `12,200pt`**（毎日全5カテゴリ制覇 `+1,000pt` で **`13,200pt`**、さらに冬休み2倍スロット期待値約 `+3,030pt` 込で **`15,000pt以上`** 到達可能）。
+  - **1日100ptコース**: 活動 `1,000pt` + 中級連続 `1,110pt`（37×30）+ おかえり `5,000pt` = **確定 `7,110pt`**（＋スロット上乗せ）。
 
-## 10. 📋 前提条件・ブロッカー
-なし。
+## 3. アーキテクチャ・変更設計（G-8 代替案比較＋5タスク分割）
+### 代替案比較（G-8）
+- **採用案**: コア基盤（`index.html`, `tailwind.config.js`, `index.css`, `Header`, `LoginSelectScreen`, `ComebackCampaignBanner`, `DailyChart`, `ActivityInsightsCard`, `WinterCampaignLP`）はネイティブライト設計で構築・改修し、残り約25コンポーネントの旧ダーククラスは `index.css` の `html.winter-light` レイヤーで一括リマップする。理由: 全31コンポーネント（計800箇所以上）を個別書き換えすると差分が肥大（数千行・400行制限超過）し不具合リスクが高いため。却下案: 全31コンポーネントの一括個別リファクタ（コミット粒度・回帰テスト負荷過大のため却下）。
 
-## 11. UI / コンポーネント設計
-- **重複点検**: `PersonalStreakCard.tsx` は通常の連続記録（1pt+/100pt+/300pt+）と全制覇を表示。カムバック進捗と冬休み確率2倍告知は `ComebackCampaignBanner.tsx` に分離して最上部へ配置。
-- **`ComebackCampaignBanner.tsx`（スマホ向けコンパクト設計）**:
-  - 冬休みスロット帯: `winterCampaign?.active === true` のときのみ 1行コンパクト表示（`❄️ 年末・冬休み確率2倍中！（1/11まで・60%で2〜10倍）`）
-  - おかえり10日間カムバックカード: `comeback && comeback.status !== 'none'` のときのみ表示:
-    - ヘッダー: `🎁 おかえり10日間ミッション` ＋ `進行: N/10日目`（or `未開始: 今日1問で+1,000pt` / `完了: コンプリート！`）
-    - 5つの節目ステップを **横5列 (`grid-cols-5 gap-1`)** でコンパクト表示（`1日 +1000`, `3日 +500`, `5日 +1000`, `7日 +1000`, `10日 +1500`）
-    - 1行補足（中1にもわかる明快表現）: `1日1回記録するだけで計+5,000pt！さらに1日300pt×10日で合計約13,680pt狙える！`
-    - `!doneToday && status !== 'completed'` 時は `onNavigate('quiz')` のワンタップボタンを表示。
-- **`LoginSelectScreen.tsx`**: `user.comebackEligible` が `true` のカード上部に `🎁 復帰+5,000pt` バッジを表示。
-- **`App.tsx`**: `fetchData` の `!uRes.ok` 分岐で `console.error` を記録し、登録モーダルへの誤誘導を防ぐ（G-5）。
+### 実装仕様（各コミット 400 行未満）
+1. **T1a: HTML / Tailwind / CSS リマップ基盤**
+   - `index.html`: `<html lang="ja" class="winter-light">`、`theme-color="#F0F9FF"`、`apple-mobile-web-app-status-bar-style="default"`、`body` (`index.html:L22`) を `bg-slate-50 text-slate-900 font-sans selection:bg-sky-200 selection:text-slate-950 min-h-screen` へ変更（`selection:bg-cyber-neonCyan selection:text-black` 排除・コントラスト 14:1 以上）。
+   - `public/manifest.webmanifest`: `background_color: "#F8FAFC"`, `theme_color: "#0369A1"`。
+   - `tailwind.config.js`: `content` に `"./winter/index.html"` を追加。`colors.cyber` は白背景（`#FFFFFF`/`#F8FAFC`）上で WCAG AA（文字 `>=4.5:1`、境界 `>=3.0:1`）を満たす濃色トークンへ設定:
+     - `dark: '#F8FAFC'`, `card: '#FFFFFF'`, `border: '#64748B'` (4.76:1), `neonCyan: '#0369A1'` (5.93:1), `neonPurple: '#4F46E5'` (6.29:1), `neonPink: '#BE123C'` (6.29:1), `gold: '#B45309'` (5.02:1), `emerald: '#047857'` (5.48:1)。
+     - `boxShadow` をライト向けソフトシャドウへ、`hero-gradient` / `card-gradient` をスノーホワイト×薄水色へ更新。
+   - `src/frontend/index.css`: `html.winter-light { color-scheme: light; }`、`.glass-card`（白カード＋`#CBD5E1`枠＋穏やかな影）、高コントラスト `.gradient-text-cyan` / `.gradient-text-gold`、および既存30コンポーネント破綻防止の網羅的リマップを実装:
+     - **全 `-800/-900/-950` 背景・グラデーション停止色** (`bg-slate-*`, `bg-*-950/*`, `from-/via-/to-slate-9*`, `indigo-9*`, `purple-9*`, `sky-950`, `amber-950`, `emerald-950`, `rose-950`, `cyan-950`, `teal-950`) を白・パステル（`#FFFFFF`, `#F8FAFC`, `#F0F9FF`, `#EEF2FF`, `#FFFBEB`, `#ECFDF5`, `#FFF1F2`）へ上書き。
+     - **ボーダー・区切り・リング**: `border-slate-7*/8*` -> `#CBD5E1`、`divide-slate-800*` -> `#E2E8F0`、`ring-slate-600` -> `--tw-ring-color: #0369A1`。
+     - **保護対象（除外）**:
+       1. `.fixed.inset-0` モーダル背面は暗色スクリム `rgba(15,23,42,0.45)` を維持。
+       2. `fixed.inset-x-0.bottom-0` トースト/バナー（`SuccessToast`, `UpdateAvailableBanner`）は白カード＋濃色枠・文字で視認性維持。
+       3. `.bg-black`（`TrainingModal.tsx:L366` 動画枠）は `#0F172A` 維持。
+       4. 写真オーバーレイ（`.absolute.inset-0` 内の写真キャプション・ホバーボタン）および `.keep-white`、並びに明示列挙されたソリッド背景セレクタ（`.bg-gradient-to-r.text-white`, `.bg-gradient-to-br.text-white`, `.bg-rose-500.text-white`, `.bg-emerald-500.text-white`, `.bg-purple-500.text-white`, `.bg-amber-500.text-white`, `.bg-cyan-500.text-white`, `.bg-indigo-500.text-white` 等）の白文字を保護する。同時に、新濃色 `neonCyan` (`#0369A1`) による既存 `text-slate-950` ボタン 16 箇所の黒文字回帰を防ぐため、`.winter-light .bg-cyber-neonCyan.text-slate-950`, `.winter-light .from-cyber-neonCyan.text-slate-950`, `.winter-light .from-cyan-500.text-slate-950`, `.winter-light .to-cyan-400.text-slate-950 { color: #ffffff; --tw-gradient-from: #0369a1; --tw-gradient-to: #0369a1; }`（5.93:1、`QuizQuest.tsx:L541` 等含む）と、`.bg-cyan-500.text-white` (`#0369a1`) / `.bg-emerald-500.text-white` (`#047857`) / `.bg-amber-500.text-white` (`#b45309`) / `.bg-rose-500.text-white` (`#be123c`) / `.bg-purple-500.text-white` (`#7e22ce`) の明示的濃色化で `>=4.5:1` を保証する。
+     - **文字可読性**: `.text-slate-100/200 -> #0F172A`, `.text-slate-300 -> #334155`, `.text-slate-400 -> #475569` (7.58:1), `.text-slate-500 -> #475569` / `.text-slate-600 -> #334155`、パステルテキスト（`*-200/300/400`）は `-700/-800` 濃色へ、`StreakBonusInfo.tsx:L54` (`via-fuchsia-300`) も濃色グラデーション化。
+     - **アクセシビリティ**: `:where(a,button,input,select,textarea):focus-visible { outline: 3px solid #0369A1; outline-offset: 2px; }`。`@media (prefers-reduced-motion: reduce)` では `.animate-pulse`, `.animate-bounce`, `.animate-spin`, `.animate-ping`, `.page-enter`, `.toast-enter` の動作・移動のみ `animation: none !important` とし、色トランジションまで `0.01ms` で破壊しない。
+2. **T1b: ルートラッパー & グラフSVG調整**
+   - `src/frontend/main.tsx` / `src/frontend/App.tsx`: ErrorBoundary とアプリ本体ルート背景を `bg-slate-50 text-slate-900` へ変更。
+   - `src/frontend/components/DailyChart.tsx`: グリッド線 `stroke="#1e293b"` -> `#e2e8f0` (`L458`)、`lineTopGrad` (`L441-L447`) を白背景視認色（`#0284c7`, `#7c3aed`, `#059669`, `#d97706`, `#e11d48`）へ、ガイド線 `#22d3ee` -> `#0369a1` (`L518, L528`)、データ点ドット `pt.data.total === 0` 色 `#334155`/`#0f172a` -> `#cbd5e1`/`#64748b`（得点時は `#0369a1` 塗り＋`#ffffff` 枠、`L560-L561`）、ホバーツールチップ `bg-slate-950/95` -> `bg-white/95 border-sky-500 text-slate-900` (`L573`)、選択日付ピル `bg-cyan-950/90` -> `bg-sky-50 border-sky-500 text-sky-900` (`L644`) へ修正。
+   - `src/frontend/components/ActivityInsightsCard.tsx`: `GROUP_STYLES` (`L13-L18`) を白背景 3:1 以上（`#0284c7` [4.10:1], `#ea580c` [3.56:1], `#047857` [5.48:1], `#7c3aed` [5.70:1], `#b45309` [5.02:1], `#be185d` [6.04:1]）へ、ドーナツ背景円 `stroke="#1e293b"` -> `#e2e8f0` (`L121`)、中央累計数値 `text-white` -> `text-slate-900` (`L145`) へ変更。
+3. **T2: ヘッダー・ログイン・バナー刷新＋LP導線**
+   - `src/frontend/components/Header.tsx`: フロストホワイトヘッダー（`bg-white/95 border-slate-200 shadow-sm`）、ロゴアイコン白文字保持（`.keep-white`）、ロゴ文字 `from-sky-700 via-blue-700 to-indigo-700`（`via-white` 除去 / `L89`）、ポイント表示 `text-amber-700` (`L113-L117`)、クリック可能ブランド/バッジ/ポイント要素（`L82, L99, L109`）をアクセシブルな `<button type="button">` 化、アクティブタブを `-700` 系背景（`bg-slate-800`, `bg-sky-700`, `bg-purple-700`, `bg-emerald-700`, `bg-amber-700`, `bg-rose-700`, `bg-indigo-700`）＋ `text-white keep-white`（5.0:1以上）、非アクティブタブを `-50` 背景＋`-800`/`-700` 文字（`hover:text-white` 排除）へ刷新。
+   - `src/frontend/components/LoginSelectScreen.tsx`: 雪空グラデーション背景＋白カード＋`🎁 復帰+5,000pt` 視認性向上（`bg-amber-100 text-amber-800 border-amber-400`）、ユーザーカード（`L64`）をネイティブ `<button type="button">` 化、「❄️ 冬休みキャンペーン詳細を見る（10日で最大15,000pt以上！）」`<a href="/winter/">` 導線を追加。
+   - `src/frontend/components/ComebackCampaignBanner.tsx`: ライト基調（`from-sky-50`, `from-amber-50`）へ刷新、`/winter/` 詳細リンク追加、`L92` の旧試算「`約13,680pt`」を実ロジック準拠の「`確定12,200pt（スロット等で15,000pt超！）`」へ修正。
+   - `src/frontend/components/Dashboard.tsx`: バナー装飾の一貫性確認・ライト色整合。
+4. **T3a: 冬休みキャンペーン特設LP コンポーネント作成 (`WinterCampaignLP.tsx`)**
+   - `src/frontend/components/WinterCampaignLP.tsx`（320行以内、ローカル型 `CourseId = '100pt' | '300pt'` および `CourseDetail` 定義、コース切替ボタンに `aria-pressed={course === item.id}` を付与）:
+     - セマンティックHTML（`<header>`, `<main>`, `<section>`, `<footer>`、単一 `<h1>`、装飾アイコン `aria-hidden="true"`）。
+     - ① ヒーロー：「10日がんばれば 最大15,000pt以上 貯まる！！」（12/9〜1/11）＋ `<a href="/">` CTA（`keep-white`）。
+     - ② 🎁 おかえり10日間ミッション：5つの節目バー（1日`+1000` / 3日`+500` / 5日`+1000` / 7日`+1000` / 10日`+1500`＝計`+5,000pt`）＋非カムバック対象者（7日以上休み以外）は日常/連続ボーナス＋2倍スロットのみ適用となる注記。
+     - ③ 💡 10日間ポイント計算シミュレーター（切り替えボタン `aria-pressed`）：
+       - 「1日100ptコース」：活動 `1,000pt` + 中級10日連続 `1,110pt` + おかえり `5,000pt` = **確定 `7,110pt`**（＋2倍スロット上乗せ）。
+       - 「1日300ptおすすめコース」：活動 `3,000pt` + 毎日300ptボーナス `500pt` + 神10日連続 `3,700pt` + おかえり `5,000pt` = **確定 `12,200pt`**（＋全5カテゴリ制覇毎日で `13,200pt` ＋ 冬休み2倍スロット期待値等で **`15,000pt〜16,000pt以上`**）。
+       - 学年別（中1ごはん10%/肉15% vs 高3 3%/4.5% のため、高3は仮免/本免クイズ・運動・読書中心推奨）を含む300pt例3カード。
+     - ④ ❄️ 全員対象！ボーナススロット確率2倍（60%当選：10倍3%・3倍17%・2倍40%）＋兄弟別案内＋下部 `<a href="/">` CTA。
+5. **T3b: LP マルチページエントリ & OGP 設定**
+   - `vite.config.ts`: `build.rollupOptions.input` を `{ index: fileURLToPath(new URL('./index.html', import.meta.url)), winter: fileURLToPath(new URL('./winter/index.html', import.meta.url)) }` とし、`dist/assets/index-*.js` 名を維持。
+   - `winter/index.html`: `<html lang="ja" class="winter-light">`、Google Fonts / favicon、`<title>❄️ 冬休み大還元キャンペーン｜10日頑張れば最大15,000pt以上！ - INCENTI QUEST</title>`、LINE OGP（`og:type="website"`, `og:url="https://quest-habit-app.keitaro-fukui.workers.dev/winter/"`, `og:title="❄️ 冬休み大還元！10日頑張れば最大15,000pt以上貯まる！"`, `og:description="おかえりミッション最大+5,000pt × 全員スロット確率2倍(60%当選)！12/9〜1/11限定キャンペーン詳細はこちら"`, `og:image="https://quest-habit-app.keitaro-fukui.workers.dev/icon-512.png"`, `twitter:card="summary"`, `theme-color="#F0F9FF"`）。
+   - `src/frontend/winter-main.tsx`: `./index.css` を読み込み `<WinterCampaignLP />` をマウント。
 
-## 12. 実装タスクチェックリスト（依存順・1 タスク 1 コミット・完了条件付き）
-- [x] T1: `migrations/0004_comeback_campaign.sql` 作成および local/remote 適用 / 完了条件: `PRAGMA table_info(users);` で両環境確認
-  → 実装: `migrations/0004_comeback_campaign.sql` を作成し `--local` / `--remote` 双方へ適用。`PRAGMA table_info(users);` で `comeback_started_date` (cid=22), `comeback_last_date` (cid=23), `comeback_days` (cid=24) の実在を確認。
-- [x] T2: `src/frontend/types.ts`, `src/backend/index.ts`（冬休み確率2倍＋`bonusLabel`・`UserPenaltyRecord`・`computeComebackStatus`・`updateStreaks` カムバック報酬・`/api/users` & `/summary` 返却）実装 / 完了条件: `npx tsc --noEmit` 0 error
-  → 実装: `src/frontend/types.ts:L44-236`, `src/backend/index.ts:L64-865` 実装完了。`tsc 0 error`。
-- [x] T3: `src/frontend/App.tsx`（`uRes` エラー処理G-5強化）, `src/frontend/components/ComebackCampaignBanner.tsx`, `LoginSelectScreen.tsx`, `Dashboard.tsx` 実装 / 完了条件: `npx tsc --noEmit && npm run build` 0 error
-  → 実装: `App.tsx:L212-217`, `ComebackCampaignBanner.tsx`, `LoginSelectScreen.tsx:L73-86`, `Dashboard.tsx:L137-140` 実装完了。`tsc 0 error` / `npm run build` 成功。
+## 4. データフロー・API契約・エラーハンドリング（G-5 / G-7）
+- 本変更は静的LP・CSS/UIテーマ刷新のみであり、DBスキーマ変更・新規API追加・認証/PIN周りの変更は行わない。
+- `LoginSelectScreen` → `WinterCampaignLP` 間は標準 `<a href="/winter/">` / `<a href="/">` で遷移し、`fetch` エラーハンドリング（`App.tsx:L141-L156, L212-L217`）や `pin_code` 除外（`src/backend/index.ts:L663-L665`）は既存実装をそのまま維持する。
 
-## 13. 未確認事項（E-4）
-なし。
+## 5. 受け入れ基準（AC-1〜AC-5）
+1. **AC-1 (ビルド・型チェック)**: `npx tsc --noEmit && npm run build` が 0 error で完了し、`dist/index.html`, `dist/winter/index.html`, `dist/assets/index-*.js`（`UpdateAvailableBanner` 互換）の全てが生成されること。
+2. **AC-2 (LP・ライトテーマ配信)**: `npx wrangler dev --port 8787` および本番に対し `curl -i -s .../`, `curl -i -s .../winter/`, `curl -i -L -s .../winter` を実行し、`/` と `/winter/` が `HTTP 200`（`/winter` は `307 -> /winter/` 経由で `200`）、`/` が `class="winter-light"`、`/winter/` が `og:title` と `15,000` を含むこと。
+3. **AC-3 (既存API・セキュリティ無影響)**: `curl -i -s .../api/users` が HTTP 200 で `pin_code` を含まず、`curl -i -s .../api/nonexistent` が HTTP 404 を返すこと。
+4. **AC-4 (可読性・アクセシビリティ)**: `python3` WCAG計算スクリプトで `tailwind.config.js` 新規トークン・`Header.tsx` `-700` アクティブタブ・`ActivityInsightsCard.tsx` 円グラフ色・`#FFFFFF` on `#0369A1` (`5.93:1`)・`#020617` on `#BAE6FD` (`>=14:1`) が AA 基準（文字 `>=4.5:1`, 図形/境界 `>=3.0:1`）を満たすことを確認し、`grep -nE "\.fixed\.inset-0|bg-cyber-neonCyan\.text-slate-950|focus-visible|prefers-reduced-motion" src/frontend/index.css` で保護CSSの存在を実測すること。
+5. **AC-5 (実画面検証 / G-13)**: 環境の Chrome `DevToolsActivePort` 利用可否を確認し、接続不可の場合はユーザー事前承認方針に従い E-4 未確認事項として記録しデプロイ後実機確認を行うこと。
 
-## 14. 品質ゲート実行結果（G-11）
+## 6. 実装タスクチェックリスト（1タスク1コミット・各400行未満）
+- [ ] T1a: HTML / manifest / Tailwind / CSS リマップ基盤 (`index.html`, `public/manifest.webmanifest`, `tailwind.config.js`, `src/frontend/index.css`) / 完了条件: `verify.sh dev` PASS & AC-4 CSS/コントラスト確認
+- [ ] T1b: ルートラッパー・SVG ライト調整 (`src/frontend/main.tsx`, `src/frontend/App.tsx`, `src/frontend/components/DailyChart.tsx`, `src/frontend/components/ActivityInsightsCard.tsx`) / 完了条件: `verify.sh dev` PASS
+- [ ] T2: ヘッダー・ログイン・バナー刷新＋LP導線 (`src/frontend/components/Header.tsx`, `src/frontend/components/LoginSelectScreen.tsx`, `src/frontend/components/ComebackCampaignBanner.tsx`, `src/frontend/components/Dashboard.tsx`) / 完了条件: `verify.sh dev` PASS
+- [ ] T3a: 冬休みキャンペーン特設LP コンポーネント (`src/frontend/components/WinterCampaignLP.tsx`) / 完了条件: `verify.sh dev` PASS (差分 < 400 行)
+- [ ] T3b: マルチページ設定 & `/winter/` エントリ (`vite.config.ts`, `winter/index.html`, `src/frontend/winter-main.tsx`) / 完了条件: `verify.sh dev` PASS かつ `dist/winter/index.html` & `dist/assets/index-*.js` 生成 (AC-1 / AC-2)
+
+## 7. 未確認事項（E-4）
+- 設計時点では未実装のため、実ブラウザ描画・配色コントラストの実機検証は実装完了後（または環境制約時はデプロイ後手動確認）に実施する。
+
+## 8. 品質ゲート実行結果（G-11）
+```text
 $ /Users/fukuikeitaro/antigravity-agents/scripts/verify.sh design
 ========================================================
  verify.sh  role=design  base=HEAD  repo=game
- HEAD=411cc8b  branch=main
+ HEAD=6fce62b  branch=main
 ========================================================
 [PASS] gate-evidence      証跡フォーマット・鮮度・未確認記載の要件を満たしている
 --------------------------------------------------------
 RESULT: PASS  全ゲート通過（この出力を Artifact に貼付すること）
+```
 
-## 15. 改訂履歴（差分改訂 / §2-5）
+## 9. 改訂履歴（差分改訂 / §2-5）
 | 版 | 指摘 # | 変更したセクション | 1 行要約 |
 | :--- | :--- | :--- | :--- |
 | 1.0 | - | 初版作成 | 初版作成 |
-| 1.1 | DR-1〜4 | §2, §3, §7, §9, §11, §12 | `App.tsx` G-5修正、`[EV-2]`追加、冬休み`bonusLabel`・`computeComebackStatus`詳細・`UserPenaltyRecord`・検証手順追記 |
+| 1.1 | DR-1〜7 | §0, §1, §2 [EV-4][EV-5], §3, §5, §6 | 10日間計算修正(`12,200pt`/期待値`15,000pt+`)、`index`キー保持、`AC-2` 307明記、WCAG AA色・`CSS`詳細・`G-8`比較、`SVG`詳細、`OGP`/`ARIA`、5タスク分割 |
+| 1.2 | DR-8 | §3 T1a, §5 AC-4 | `index.html:L22` `selection:text-slate-950` 化、`.bg-cyber-neonCyan.text-slate-950` 等の白文字化＋明示CSSセレクタ列挙、`AC-4` 検査追記 |

@@ -1,91 +1,165 @@
-# 設計レビュー結果レポート
+# 設計レビュー結果レポート: 冬休み白ベース・ライトテーマ刷新＆冬休みキャンペーンLP（/winter/）
 
-- 作成日時: 2026-12-09 16:20
+- 作成日時: 2026-12-09 17:01
 - 対象リポジトリ/ブランチ: game / main
-- 対象コミット: 411cc8b
-- トピック: comeback-winter-campaign
-- 上流 Artifact: docs/design-spec.md（v1.1 / 対象コミット: 411cc8b）
+- 対象コミット: 6fce62b
+- トピック: winter-lp-light-theme
+- 上流 Artifact: docs/design-spec.md v1.2（対象コミット: 6fce62b）
+- トラック: ミドル
 - **判定: APPROVED**
 
 ## 0. 鮮度検証（§2-2）
-- 【実測】`HEAD` は `411cc8b` であり、`docs/design-spec.md` および `docs/investigation-report.md` の対象コミット `411cc8b` と一致し差分は無い [EV-1]。
+- 【実測】`docs/design-spec.md` の対象コミット `6fce62b` と現在の `HEAD`（`6fce62b`）は一致しており、コード乖離はない [EV-1]。
 
-## 1. 無条件差し戻し条件の判定（全 11 項目）
+## 1. 無条件差し戻し条件の判定（3周目：変更節のみ再判定 / §2-5）
 | # | 条件 | 判定 | 根拠（設計書の該当箇所を引用） |
-| :--- | :--- | :--- | :--- |
-| 1, 2, 5, 7, 9, 10 | 前回通過項目（DDL / 機密遮断 / 代替案 / 命名・パス / タスク順 / LLM） | 通過 | 前回判定を引き継ぐ（`docs/design-spec.md:L65-90, L119-121, L145-148`、変更なし） |
-| 3 | 🙈 API 呼び出しがあるのに 4xx / 5xx / 通信断時の UI 挙動とログ出力が未定義（G-5） | **通過（解消）** | §7 (`docs/design-spec.md:L111-117`) で `GET /api/users/:id/summary` と `GET /api/users` を分離し、`!uRes.ok` 時の `console.error('[USERS] failed', ...)`・登録モーダル誤遷移防止を §11 (`L143`)・§12 T3 (`L148`) へ明記。 |
-| 4 | 🧪 受け入れ基準が抽象表現で、検証コマンドが無い | **通過（解消）** | §9 (`docs/design-spec.md:L123-128`) にローカル D1 アクション実測（`bonusLabel`・Day1 `+1,000pt`）と G-13 UI 検証手順を追記。 |
-| 6 | 📐 API 契約と TypeScript 型の具象コードが無い | 通過 | 前回判定を引き継ぐ（`docs/design-spec.md:L85-109`、`ComebackStatus` / `WinterCampaignInfo` 具象コードあり）。 |
-| 8 | 📋 未確定の前提がブロッカーとして明示されていない、または推測で確定扱い（E-1） | **通過（解消）** | §3 `[EV-2]` (`docs/design-spec.md:L37-39`) で `user_1784723445812_y29a`（シュンタロウ、`last_action_date: 2026-11-20`）の remote D1 実測を追加し、§9 #2 (`L125`) が実測根拠 `[EV-2]` を参照する形へ是正。 |
-| 11 | 🕒 上流 `investigation-report.md` の実測と設計内容が矛盾 | **通過（解消）** | §2 (`docs/design-spec.md:L22`)・§12 T2 (`L147`) に冬休み専用 `bonusLabel` 3種と `isWinterBonus: true` を追記し、上流 `docs/investigation-report.md:L36` ([EV-2]) と整合。 |
-- **総括**: 無条件差し戻し項目は全て確認し、該当なし。
+| :-- | :--- | :--- | :--- |
+| 1〜3, 5〜11 | （前回承認項目） | OK / N/A | 前回判定を引き継ぐ（v1.1 レビュー §1 L17-L22）。無条件差し戻し項目は全て確認し、該当なし。 |
+| 4 | 受け入れ基準に具体的な検証コマンドがある | **解消 (OK)** | `docs/design-spec.md:L102, L114, L149` で `selection:bg-sky-200 selection:text-slate-950`（15.2:1）および `.bg-cyber-neonCyan.text-slate-950` 等の白文字化（5.93:1）と `AC-4` 検査コマンドを追記済み。 |
 
-## 2. 内容妥当性レビュー（2 周目：改訂箇所のみ再判定）
-- **要件網羅性 / 実装容易性**:
-  - §3 (`docs/design-spec.md:L44-60`) に `computeComebackStatus(user, logicalToday)` の全分岐（`completed` は Day10 当日のみ・翌日以降 `'none'`、途切れ時 `'none'`、30日クールダウン後の再発動時 `currentDays: 0`）、`UserPenaltyRecord` 拡張、`updateStreaks` の `UPDATE users` 3カラム追加、および §2 (`L25`) のボーナスログ文言 `【🎁おかえりDayNボーナス＋Xpt！】` が具象化され、製造Agentが推測なしで実装可能となった。
-  - §11 (`docs/design-spec.md:L136, L141`) に `winterCampaign?.active === true` および `status !== 'completed'` の表示ガードが明記された。
-- **データ構造 / 拡張性**: 前回指摘していた `UserPenaltyRecord` および `rollGachaMultiplier()` 期間別ラベル切替は解消済み。その他は前回判定（`docs/design-spec.md:L70-76` の NULL/DEFAULT 0 互換等）を引き継ぐ。
+## 2. 内容妥当性レビュー（3周目：v1.2 改訂差分）
+- 【実測】DR-8（`docs/design-spec.md:L102, L114, L149`）について、`selection:bg-sky-200 selection:text-slate-950` の実測コントラスト比 `15.2:1`、`.bg-cyber-neonCyan.text-slate-950` / `.from-cyber-neonCyan.text-slate-950` / `.from-cyan-500.text-slate-950` / `.to-cyan-400.text-slate-950` 上の `#FFFFFF` on `#0369a1` `5.93:1`、擬似ワイルドカードの明示列挙化、および `AC-4` 検証コマンド追記を確認した [EV-7]。全指摘 DR-1〜8 が解消された。
 
-## 3. 指摘事項 & 改善提案（2 周目：前回指摘 #1〜#6 の解消確認）
-| # | 前回指摘 | v1.1 対応状況 |
-| :--- | :--- | :--- |
-| 1 | `computeComebackStatus` の境界ロジック未定義 | **解消済**（§3 `docs/design-spec.md:L44-55`） |
-| 2 | 冬休み `bonusLabel` / `isWinterBonus` 欠落 | **解消済**（§2 `docs/design-spec.md:L22`） |
-| 3 | `UserPenaltyRecord` / `UPDATE users` / ログ文言未記載 | **解消済**（§2 `L25`, §3 `L43, L60`） |
-| 4 | §7 `GET /api/users` のエラー処理矛盾（G-5） | **解消済**（§7 `L111-117`, §11 `L143`, §12 `L148`） |
-| 5 | §9 #2 未実測 ID 断定・検証手順不足 | **解消済**（§3 `[EV-2]` `L37-39`, §9 `L125-128`） |
-| 6 | §11 冬休みスロット帯の表示ガード未明記 | **解消済**（§11 `L136`） |
-- 備考（任意・非ブロッカー）: §0 トラック自己照合（`L16`）の変更対象パス列挙に §12 T3 で追加した `src/frontend/App.tsx` を追記するとドキュメントの一貫性がさらに高まる。
+## 3. 指摘事項 & 改善提案（3周目）
+| # | 重大度 | 該当箇所 | 指摘 | 修正案（仕様断片） |
+| :--- | :--- | :--- | :--- | :--- |
+| 1〜8 | RESOLVED | `§0〜§6` | 初版 DR-1〜7・2周目 DR-8 | v1.1〜v1.2（`docs/design-spec.md:L14-L157`）で全件対応完了。残指摘なし。 |
 
 ## 4. 実測による前提検証（読み取り専用）
-### [EV-1] 対象コミット鮮度確認
-$ git rev-parse --short HEAD
-411cc8b
+### [EV-1] リポジトリ状態・diff上限・`public/` アセット・Wrangler 設定
+```text
+$ date "+%Y-%m-%d %H:%M" && git rev-parse --short HEAD && git branch --show-current && grep -n "GATE_MAX_DIFF_LINES" .gate.config.sh && ls -1 public/
+2026-12-09 16:47
+6fce62b
+main
+11:GATE_MAX_DIFF_LINES=400
+apple-touch-icon.png
+icon-192.png
+icon-512.png
+icon.svg
+manifest.webmanifest
 
-### [EV-2] `App.tsx` エラー処理実態と `investigation-report.md` 内の対象 ID 検索
-$ sed -n '141,156p;175,216p' src/frontend/App.tsx | nl -v 1 && grep -rn "user_1784723445812_y29a" docs/investigation-report.md || echo "NOT_FOUND_IN_INVESTIGATION_REPORT"
-     1	  const fetchUserSummary = async (userId: string) => {
-…(9 行省略)
-    11	        console.error('[USER_SUMMARY] failed', res.status, body);
-…(39 行省略)
-    51	      } else {
-    52	        setUsers([]);
-    53	        setCurrentUser(null);
-    54	        setIsRegisterModalOpen(true);
-    55	      }
-NOT_FOUND_IN_INVESTIGATION_REPORT
+$ grep -rn "html_handling\|auto-trailing-slash" node_modules/wrangler/ 2>/dev/null | head -n 5
+node_modules/wrangler/config-schema.json:20:        "html_handling": {
+node_modules/wrangler/config-schema.json:23:            "auto-trailing-slash",
+```
+- 【実測】HEAD は `6fce62b`（`main`）、1コミット差分上限は `400` 行、`public/` に OGP 専用画像はなく `icon-512.png` 等のみ存在、Wrangler の `html_handling` 既定値は `"auto-trailing-slash"` である [EV-1]。
 
-### [EV-3] `rollGachaMultiplier` のラベル仕様と `updateStreaks` の `UPDATE users` 箇所
-$ sed -n '78,96p' src/backend/index.ts && echo "---" && sed -n '486,492p' src/backend/index.ts
-function rollGachaMultiplier(): { multiplier: number; bonusTier: string; bonusLabel: string; isSummerBonus?: boolean } {
-  const isSummer = isSummerBreakPeriod();
-…(8 行省略)
-    if (rand < 3.0) {
-      return { multiplier: 10, bonusTier: 'jackpot_10x', bonusLabel: '☀️夏休み確率UP中🎰 超激レア 10倍 JACKPOT！', isSummerBonus: true };
-    } else if (rand < 20.0) {
-      return { multiplier: 3, bonusTier: 'super_3x', bonusLabel: '☀️夏休み確率UP中⚡ 3倍 SUPER FEVER！', isSummerBonus: true };
-    } else if (rand < 60.0) {
-      return { multiplier: 2, bonusTier: 'fever_2x', bonusLabel: '☀️夏休み確率UP中🔥 2倍 FEVER！', isSummerBonus: true };
----
-  if (updatesRequired) {
-    await db.prepare(`
-      UPDATE users 
-      SET last_action_date = ?, current_streak_days = ?, last_50pt_date = ?, current_50pt_streak_days = ?, last_100pt_date = ?, current_100pt_streak_days = ?, last_300pt_bonus_date = ?, last_500pt_bonus_date = ?, last_1000pt_bonus_date = ?, last_all_category_date = ?
-      WHERE id = ?
-    `).bind(newLastActionDate, newCurrentStreak, newLast50ptDate, newCurrent50ptStreak, newLast100ptDate, newCurrent100ptStreak, newLast300ptBonusDate, newLast500ptBonusDate, newLast1000ptBonusDate, newLastAllCategoryDate, userId).run();
+### [EV-2] 連続ボーナス実ロジックと remote D1 `point_rules`
+```text
+$ nl -ba src/backend/index.ts | sed -n '532,553p'
+   532	    let targetMaxStreakBonus = 0;
+   533	    let streakMessages: string[] = [];
+…(6 行省略)
+   536	    if (newLastActionDate === logicalToday && STREAK_MILESTONES.includes(newCurrentStreak) && dailyMultiplier > 0) {
+   537	      const b = newCurrentStreak * dailyMultiplier;
+   538	      if (b > targetMaxStreakBonus) targetMaxStreakBonus = b;
+…(4 行省略)
+   542	    if (newLast50ptDate === logicalToday && STREAK_MILESTONES.includes(newCurrent50ptStreak) && midMultiplier > 0) {
+   543	      const b = newCurrent50ptStreak * midMultiplier;
+   544	      if (b > targetMaxStreakBonus) targetMaxStreakBonus = b;
+…(4 行省略)
+   548	    if (newLast100ptDate === logicalToday && STREAK_MILESTONES.includes(newCurrent100ptStreak) && godMultiplier > 0) {
+   549	      const b = newCurrent100ptStreak * godMultiplier;
+   550	      if (b > targetMaxStreakBonus) targetMaxStreakBonus = b;
+```
+```text
+$ npx wrangler d1 execute quest-db --remote --command "SELECT category, points, description FROM point_rules;"
+│ bonus_300pt             │ 50     │ ボーナス・ガチャ倍率を除いた1日の素点が300ptを超えた時の単発ボーナス（0で無効化）                 │
+│ bonus_all_category      │ 100    │ 1日でクイズ・インプット・運動・家事・食事の5カテゴリすべてを記録した時の単発ボーナス（0で無効化） │
+│ streak_milestones       │ 0      │ 2,3,4,5,6,7,10,14,21,30,50,100,150,200,250,300,365                                                │
+│ streak_daily_multiplier │ 10     │ デイリー連続達成時の1日あたり獲得ポイント (日数 × 係数)                                           │
+│ streak_mid_threshold    │ 100    │ 中級連続ボーナス判定に必要な1日の素点 (pt)                                                        │
+│ streak_mid_multiplier   │ 30     │ 中級連続達成時の1日あたり獲得ポイント (日数 × 係数)                                               │
+│ streak_god_threshold    │ 300    │ 神連続ボーナス判定に必要な1日の素点 (pt)                                                          │
+│ streak_god_multiplier   │ 100    │ 神連続達成時の1日あたり獲得ポイント (日数 × 係数)                                                 │
+…(上位 10 行省略)
+```
+- 【実測】`updateStreaks` は 3 倍率の合算ではなく `targetMaxStreakBonus` の最大値（`100d` または `30d`）のみをステップアップ支給するため、1日300pt×10日の連続ボーナスは `3,700pt`（計 `12,200pt`）、1日100pt×10日は `1,110pt`（計 `7,110pt`）となる [EV-2]。
+
+### [EV-3] Vite エントリ出力名と `UpdateAvailableBanner.tsx` の正規表現依存
+```text
+$ grep -n "entryFileNames" node_modules/vite/dist/node/chunks/dep-Dm0c1Wj2.js | head -n 4 && grep -n "index-" src/frontend/components/UpdateAvailableBanner.tsx
+46291:        entryFileNames: ssr ? `[name].${jsExt}` : libOptions ? ({ name }) => resolveLibFilename(
+46298:        ) : path$b.posix.join(options.assetsDir, `[name]-[hash].${jsExt}`),
+49:      const match = html.match(/assets\/(index-[A-Za-z0-9_-]+\.js)/);
+```
+- 【実測】Vite 6 の `entryFileNames` は `input` キー名 `[name]` をファイル名に使うため、`input: { main, winter }` は `UpdateAvailableBanner.tsx:L49` の `index-*.js` 一致を壊す [EV-3]。
+
+### [EV-4] 対象ファイルの既存クラス実測（ダーククラス・SVG・`inset-0` 混在）
+```text
+$ grep -nE "from-slate-9|via-slate-9|bg-black|divide-slate-8|ring-slate-6|text-slate-600|via-white|stroke=\"#1e293b\"|fill=.*#ffffff.*#334155" src/frontend/components/Header.tsx src/frontend/components/PersonalStreakCard.tsx src/frontend/components/TrainingModal.tsx src/frontend/components/DailyChart.tsx src/frontend/components/ActivityInsightsCard.tsx src/frontend/components/WishlistSection.tsx | head -n 16
+src/frontend/components/Header.tsx:89:          <span className="font-mono font-black text-xs min-[390px]:text-sm sm:text-xl tracking-tight sm:tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-cyber-neonCyan via-white to-cyber-neonPurple whitespace-nowrap">
+src/frontend/components/Header.tsx:169:                  ? 'bg-slate-800 text-white border border-slate-700 shadow-md font-black ring-2 ring-slate-600'
+src/frontend/components/PersonalStreakCard.tsx:175:    <div className="glass-card p-5 sm:p-6 rounded-3xl border-2 border-orange-500/40 bg-gradient-to-br from-slate-950 via-slate-900 to-indigo-950/60 space-y-5 shadow-2xl relative overflow-hidden">
+src/frontend/components/PersonalStreakCard.tsx:185:        <div className="grid grid-cols-3 divide-x divide-slate-800/80 bg-slate-950/80 rounded-xl border border-slate-800/90 overflow-hidden">
+src/frontend/components/TrainingModal.tsx:366:                <div className="relative w-full aspect-video rounded-2xl overflow-hidden border border-slate-700 bg-black shadow-2xl">
+src/frontend/components/DailyChart.tsx:458:                stroke="#1e293b"
+src/frontend/components/DailyChart.tsx:560:                    fill={isSelected ? '#38bdf8' : pt.data.total > 0 ? '#ffffff' : '#334155'}
+src/frontend/components/ActivityInsightsCard.tsx:121:                    <circle cx="50" cy="50" r={radius} fill="none" stroke="#1e293b" strokeWidth="14" />
+src/frontend/components/WishlistSection.tsx:289:                  <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/20 to-transparent"></div>
+…(14 行省略)
+```
+- 【実測】設計書記載のファイル・行番号は実在するが、`via-white`・`bg-black` 動画枠・`divide-slate-800/80`・`ring-slate-600`・写真上 `inset-0`・44種の濃色グラデーション停止色・199箇所の `text-white` 等、設計書の1行CSSリマップ要約で触れられていない破壊要因が多数存在する [EV-4]。
+
+### [EV-5] WCAG 2.1 コントラスト比実測
+```text
+$ python3 -c "..." # WCAG relative luminance contrast check
+neonCyan(#0284C7) vs #FFFFFF = 4.10:1 | vs #F8FAFC = 3.91:1
+neonPurple(#6366F1) vs #FFFFFF = 4.47:1 | vs #0F172A = 4.00:1
+gold(#D97706) vs #FFFFFF = 3.19:1 | emerald(#059669) vs #FFFFFF = 3.77:1
+border(#CBD5E1) vs #FFFFFF = 1.48:1
+white on cyan-500 = 2.43:1 | white on emerald-500 = 2.54:1 | white on amber-500 = 2.15:1
+DailyChart/Insights #22d3ee on white = 1.81:1 | Insights #eab308 on white = 1.92:1 | slate-400 on white = 2.56:1
+```
+- 【実測】設計書の `colors.cyber` 新色、`Header` の `.keep-white` 単色タブ、`ActivityInsightsCard` 円グラフ色、および `text-slate-400` はそのままでは WCAG AA（通常テキスト `4.5:1` / UI境界・図形 `3:1`）を満たさない [EV-5]。
+
+### [EV-6] v1.1 `neonCyan: '#0369A1'` 上の `text-slate-950` / `text-black` コントラスト実測
+```text
+$ grep -rnE "bg-cyber-neonCyan.*text-slate-950|from-cyber-neonCyan.*text-slate-950|from-cyan-500.*to-blue-600.*text-slate-950|selection:bg-cyber-neonCyan" src/frontend/ index.html
+src/frontend/components/PersonalStreakCard.tsx:236: ... from-cyan-500 to-blue-600 ... text-slate-950 ...
+src/frontend/components/QuizQuest.tsx:541: ... from-cyber-neonCyan to-cyan-400 text-slate-950 ...
+src/frontend/components/LoginSelectScreen.tsx:55: ... from-cyber-neonCyan to-indigo-600 text-slate-950 ...
+src/frontend/components/UpdateAvailableBanner.tsx:86: ... bg-cyber-neonCyan ... text-slate-950 ...
+index.html:22: ... selection:bg-cyber-neonCyan selection:text-black ...
+…(他 12 箇所の bg-cyber-neonCyan text-slate-950 省略)
+
+$ python3 -c "..." # slate-950(#020617) / black(#000) vs #0369A1 / #2563EB / #4F46E5
+sky-700 #0369A1: vs slate-950(#020617)=3.40 | vs black(#000)=3.54 | vs white(#FFF)=5.93
+blue-600 #2563EB: vs slate-950(#020617)=3.90 | vs white(#FFF)=5.17
+indigo-600 #4F46E5: vs slate-950(#020617)=3.21 | vs white(#FFF)=6.29
+```
+- 【実測】v1.1 の `neonCyan: '#0369A1'` 適用により、既存 16 ボタンと `index.html:L22` が黒紺文字（`3.21:1〜3.90:1`）となり WCAG AA `4.5:1` 未満となる [EV-6]。
+
+### [EV-7] v1.2 DR-8 修正後の WCAG コントラスト実測
+```text
+$ python3 -c "..." # v1.2 contrast check
+slate-950(#020617) on sky-200(#BAE6FD): 15.2
+white(#FFFFFF) on #0369a1: 5.93
+```
+- 【実測】`docs/design-spec.md` v1.2 の `selection:bg-sky-200 selection:text-slate-950`（`15.2:1`）および `#FFFFFF` on `#0369a1`（`5.93:1`）はいずれも WCAG AA（`>=4.5:1`）を満たしている [EV-7]。
 
 ## 5. 未確認事項（E-4）
-| 未確認項目 | 確認手段 | ブロッカー理由 |
+| 未確認項目 | 確認手段 | ブロッカー理由 / 事後対応 |
 | :--- | :--- | :--- |
-| なし（前回未確認のシュンタロウ ID・最終活動日は `docs/design-spec.md` §3 `[EV-2]` にて実測解消） | - | - |
+| 変更後ビルド（`dist/winter/index.html` 生成）および `wrangler dev` `/winter` の実 HTTP 応答 | 実装後に `npm run build` および `npx wrangler dev` + `curl -i` / `curl -i -L` を実行 | 現時点は設計レビュー段階（未実装）のため未実行。製造・テスト工程で実測する。 |
+| 実ブラウザ描画・フォーカスリング・全30コンポーネントのコントラスト | 実機ブラウザまたは Chrome DevTools MCP による画面確認（G-13） | 未実装かつ本環境で `DevToolsActivePort` 利用不可リスクがあるため、デプロイ後またはテスト工程で確認する。 |
 
 ## 6. 品質ゲート実行結果（G-11）
+```text
 $ /Users/fukuikeitaro/antigravity-agents/scripts/verify.sh design-review
 ========================================================
  verify.sh  role=design-review  base=HEAD  repo=game
- HEAD=411cc8b  branch=main
+ HEAD=6fce62b  branch=main
 ========================================================
 [PASS] gate-evidence      証跡フォーマット・鮮度・未確認記載の要件を満たしている
 --------------------------------------------------------
 RESULT: PASS  全ゲート通過（この出力を Artifact に貼付すること）
+```
+
+## 7. 改訂履歴（差分改訂 / §2-5）
+| 版 | 対象 | 変更内容 |
+| :--- | :--- | :--- |
+| 1.0 | 初版 | `docs/design-spec.md` v1.0 に対し DR-1〜7 を指摘（`REVISION_REQUIRED`） |
+| 1.1 | `§1〜§4` | `design-spec.md` v1.1 の DR-1〜7 解消を確認しつつ、新トークン `#0369A1` 起因の `text-slate-950` 16ボタン暗文字回帰（DR-8 / `[EV-6]`）を指摘 |
+| 1.2 | `§1〜§4` | `design-spec.md` v1.2 の DR-8 解消を実測確認（`[EV-7]`）し、最終判定を **`APPROVED`** へ更新 |
