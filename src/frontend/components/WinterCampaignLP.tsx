@@ -16,7 +16,7 @@ const COURSES: Record<CourseId, CourseDetail> = {
   '300pt': {
     id: '300pt',
     label: '1日300pt おすすめコース',
-    subLabel: 'メシ＋運動＋クイズ/模試で達成！',
+    subLabel: '米500g＋運動2種＋お手伝い1個＋クイズで余裕達成！',
     rows: [
       { label: '① 毎日の活動ポイント（300pt × 10日）', points: '3,000 pt' },
       { label: '② 毎日300pt達成ボーナス（50pt × 10日）', points: '+500 pt' },
@@ -187,21 +187,43 @@ export const WinterCampaignLP: React.FC = () => {
           </div>
 
           {/* 300pt/day concrete examples */}
-          <div className="space-y-2">
-            <h3 className="text-sm font-black text-slate-900">💡 1日300ptのカンタン例</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 space-y-1">
-                <div className="font-black text-amber-900">🍚 ごはん＆お肉</div>
-                <p className="text-slate-700">中1なら米100g=10pt・肉100g=15ptで合計約100pt（※高3は3%/4.5%）</p>
+          <div className="space-y-3">
+            <h3 className="text-sm sm:text-base font-black text-slate-900">
+              😎 実はカンタン！1日300pt達成レシピ
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200 flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-black text-amber-900">🍚 米 500g（1日の合計）</div>
+                  <p className="text-slate-700 mt-0.5">中1: 100g=10pt（お肉200gなら+30pt ※高3は3%）</p>
+                </div>
+                <span className="font-mono font-black text-amber-800 shrink-0 text-sm">50 pt</span>
               </div>
-              <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1">
-                <div className="font-black text-emerald-900">💪 運動・筋トレ</div>
-                <p className="text-slate-700">1回50pt × 2回 ＝ 100pt</p>
+              <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-black text-emerald-900">💪 運動 2種目</div>
+                  <p className="text-slate-700 mt-0.5">プランク(50pt)＋腕立て(70pt) / HIITなら1発70〜100pt</p>
+                </div>
+                <span className="font-mono font-black text-emerald-800 shrink-0 text-sm">120 pt</span>
               </div>
-              <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200 space-y-1">
-                <div className="font-black text-sky-900">🧠 模試・クイズ・読書</div>
-                <p className="text-slate-700">定期テスト模試・自動車学校クイズ・本1冊(300pt)などで約100pt〜</p>
+              <div className="p-3 rounded-2xl bg-orange-50 border border-orange-200 flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-black text-orange-900">🧺 お手伝い 1個</div>
+                  <p className="text-slate-700 mt-0.5">洗濯物干し・畳む・料理1品（※晩飯作りは1発300pt！）</p>
+                </div>
+                <span className="font-mono font-black text-orange-800 shrink-0 text-sm">100 pt</span>
               </div>
+              <div className="p-3 rounded-2xl bg-sky-50 border border-sky-200 flex items-start justify-between gap-2">
+                <div>
+                  <div className="font-black text-sky-900">🧠 残りはクイズ・模試</div>
+                  <p className="text-slate-700 mt-0.5">定期テスト模試1回合格(40pt) または 4択クイズ30問</p>
+                </div>
+                <span className="font-mono font-black text-sky-800 shrink-0 text-sm">30〜40 pt</span>
+              </div>
+            </div>
+            <div className="rounded-xl bg-amber-100/80 border border-amber-300 px-3 py-2 text-xs font-bold text-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+              <span>👉 50 + 120 + 100 + 30 ＝ <strong className="text-amber-800">これで1日 300pt 余裕で達成！</strong></span>
+              <span className="text-[11px] text-sky-900">＋漫画レビュー(30pt)足せば全5カテゴリ制覇で毎日+100pt！</span>
             </div>
           </div>
         </section>
