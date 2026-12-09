@@ -10,12 +10,12 @@ interface ActivityInsightsCardProps {
 }
 
 const GROUP_STYLES: Record<string, { color: string; dot: string; tab: string; cta: string }> = {
-  quiz: { color: '#22d3ee', dot: 'bg-cyan-400', tab: 'quiz', cta: 'クイズに挑戦する' },
-  training: { color: '#f97316', dot: 'bg-orange-400', tab: 'training', cta: '運動を記録する' },
-  housework: { color: '#10b981', dot: 'bg-emerald-400', tab: 'housework', cta: '家事を手伝う' },
-  input: { color: '#a855f7', dot: 'bg-purple-400', tab: 'input_book', cta: '読書・映画を記録' },
-  meal: { color: '#eab308', dot: 'bg-yellow-400', tab: 'eat_rice', cta: '食事を記録する' },
-  bonus: { color: '#ec4899', dot: 'bg-pink-400', tab: 'quiz', cta: 'ボーナスを狙う' },
+  quiz: { color: '#0284c7', dot: 'bg-sky-600', tab: 'quiz', cta: 'クイズに挑戦する' },
+  training: { color: '#ea580c', dot: 'bg-orange-600', tab: 'training', cta: '運動を記録する' },
+  housework: { color: '#047857', dot: 'bg-emerald-700', tab: 'housework', cta: '家事を手伝う' },
+  input: { color: '#7c3aed', dot: 'bg-violet-600', tab: 'input_book', cta: '読書・映画を記録' },
+  meal: { color: '#b45309', dot: 'bg-amber-700', tab: 'eat_rice', cta: '食事を記録する' },
+  bonus: { color: '#be185d', dot: 'bg-pink-700', tab: 'quiz', cta: 'ボーナスを狙う' },
 };
 
 const ACTION_CANDIDATES: Array<{ group: InsightCategoryItem['group']; label: string; tab: string }> = [
@@ -86,7 +86,7 @@ export const ActivityInsightsCard: React.FC<ActivityInsightsCardProps> = ({
       </div>
 
       {/* タブ切替 */}
-      <div className="grid grid-cols-3 gap-1.5 bg-slate-950/70 p-1 rounded-xl border border-slate-800">
+      <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-300">
         {[
           { id: 'breakdown' as const, label: '📊 獲得内訳' },
           { id: 'activities' as const, label: '🏅 種目別回数' },
@@ -97,8 +97,8 @@ export const ActivityInsightsCard: React.FC<ActivityInsightsCardProps> = ({
             onClick={() => setActiveTab(t.id)}
             className={`py-2 px-2 rounded-lg text-xs font-black transition-all ${
               activeTab === t.id
-                ? 'bg-gradient-to-r from-cyan-500 to-blue-600 text-white shadow-glow-cyan'
-                : 'text-slate-400 hover:text-white'
+                ? 'bg-sky-700 text-white keep-white shadow-sm'
+                : 'text-slate-700 hover:text-slate-900'
             }`}
           >
             {t.label}
@@ -118,7 +118,7 @@ export const ActivityInsightsCard: React.FC<ActivityInsightsCardProps> = ({
               <div className="flex justify-center">
                 <div className="relative w-44 h-44 flex items-center justify-center">
                   <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90" aria-label="獲得ポイント内訳円グラフ">
-                    <circle cx="50" cy="50" r={radius} fill="none" stroke="#1e293b" strokeWidth="14" />
+                    <circle cx="50" cy="50" r={radius} fill="none" stroke="#e2e8f0" strokeWidth="14" />
                     {breakdown.map((item) => {
                       const ratio = totalBreakdownPts > 0 ? item.points / totalBreakdownPts : 0;
                       const dash = ratio * circumference;
@@ -141,11 +141,11 @@ export const ActivityInsightsCard: React.FC<ActivityInsightsCardProps> = ({
                     })}
                   </svg>
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-[10px] text-slate-400 font-bold">累計獲得</span>
-                    <span className="text-base font-black text-white font-mono">
+                    <span className="text-[10px] text-slate-600 font-bold">累計獲得</span>
+                    <span className="text-base font-black text-slate-900 font-mono">
                       {totalBreakdownPts.toLocaleString()}
                     </span>
-                    <span className="text-[10px] text-amber-400 font-bold">pt</span>
+                    <span className="text-[10px] text-amber-700 font-bold">pt</span>
                   </div>
                 </div>
               </div>

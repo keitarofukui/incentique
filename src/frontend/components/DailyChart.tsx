@@ -439,11 +439,11 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
 
               {/* Glowing Line Gradient */}
               <linearGradient id="lineTopGrad" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#38bdf8" />
-                <stop offset="25%" stopColor="#c084fc" />
-                <stop offset="50%" stopColor="#34d399" />
-                <stop offset="75%" stopColor="#fbbf24" />
-                <stop offset="100%" stopColor="#f43f5e" />
+                <stop offset="0%" stopColor="#0284c7" />
+                <stop offset="25%" stopColor="#7c3aed" />
+                <stop offset="50%" stopColor="#059669" />
+                <stop offset="75%" stopColor="#d97706" />
+                <stop offset="100%" stopColor="#e11d48" />
               </linearGradient>
             </defs>
 
@@ -455,7 +455,7 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
                 y1={chartHeight * ratio}
                 x2={chartWidth}
                 y2={chartHeight * ratio}
-                stroke="#1e293b"
+                stroke="#e2e8f0"
                 strokeDasharray="4 4"
                 strokeWidth="1"
               />
@@ -515,7 +515,7 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
                   y1={topPadding}
                   x2={selectedPt.x}
                   y2={chartHeight - bottomPadding}
-                  stroke="#22d3ee"
+                  stroke="#0369a1"
                   strokeWidth="2"
                   strokeDasharray="3 3"
                   className="opacity-80"
@@ -525,7 +525,7 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
                   cy={selectedPt.yBonus}
                   r="12"
                   fill="none"
-                  stroke="#22d3ee"
+                  stroke="#0369a1"
                   strokeWidth="2"
                   className="animate-ping opacity-75"
                 />
@@ -557,8 +557,8 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
                     cx={pt.x}
                     cy={pt.yBonus}
                     r={isSelected ? '6.5' : hoverIndex === idx ? '5.5' : '3.5'}
-                    fill={isSelected ? '#38bdf8' : pt.data.total > 0 ? '#ffffff' : '#334155'}
-                    stroke={isSelected ? '#0284c7' : '#0f172a'}
+                    fill={isSelected ? '#0284c7' : pt.data.total > 0 ? '#0369a1' : '#cbd5e1'}
+                    stroke={isSelected ? '#0c4a6e' : pt.data.total > 0 ? '#ffffff' : '#64748b'}
                     strokeWidth={isSelected ? '2.5' : '2'}
                     className="transition-all duration-300 pointer-events-none"
                   />
@@ -570,12 +570,12 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
           {/* Detailed Hover Tooltip Overlay with 5-Category Breakdown (Non-Touch / Hover) */}
           {hoverIndex !== null && stackedPoints[hoverIndex] && !selectedDate && (
             <div
-              className="absolute -top-20 bg-slate-950/95 border border-cyan-500/60 text-white text-xs font-mono p-2.5 rounded-2xl shadow-2xl pointer-events-none z-30 transform -translate-x-1/2 transition-all duration-200 min-w-[9.0625rem]"
+              className="absolute -top-20 bg-white/95 border border-sky-500 text-slate-900 text-xs font-mono p-2.5 rounded-2xl shadow-xl pointer-events-none z-30 transform -translate-x-1/2 transition-all duration-200 min-w-[9.0625rem]"
               style={{
                 left: `${Math.max(10, Math.min(90, (stackedPoints[hoverIndex].x / chartWidth) * 100))}%`,
               }}
             >
-              <div className="font-bold text-cyan-300 text-xs border-b border-slate-800 pb-1 mb-1 text-center">
+              <div className="font-bold text-sky-700 text-xs border-b border-slate-200 pb-1 mb-1 text-center">
                 📅 {stackedPoints[hoverIndex].data.dateStr}
               </div>
 
@@ -641,9 +641,9 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
                 onClick={() => handleSelectDate(d.dateStr)}
                 className={`transition-all duration-200 px-1 py-0.5 rounded cursor-pointer ${
                   isSelected
-                    ? 'text-cyan-300 font-black bg-cyan-950/90 border border-cyan-500/50 scale-110 shadow-sm shadow-cyan-500/30'
+                    ? 'text-sky-900 font-black bg-sky-50 border border-sky-500 scale-110 shadow-sm'
                     : showLabel
-                    ? 'text-slate-400 hover:text-cyan-200'
+                    ? 'text-slate-600 hover:text-sky-700'
                     : 'opacity-0 pointer-events-none'
                 }`}
                 title={`${d.dateStr}の明細を見る`}

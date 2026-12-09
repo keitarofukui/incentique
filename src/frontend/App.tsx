@@ -401,7 +401,7 @@ export const App: React.FC = () => {
 
   return (
     <div
-      className="min-h-screen bg-cyber-dark text-slate-100 flex flex-col justify-between select-none"
+      className="min-h-screen bg-slate-50 text-slate-900 flex flex-col justify-between select-none"
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
     >
