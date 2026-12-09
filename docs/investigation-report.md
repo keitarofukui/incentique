@@ -1,109 +1,105 @@
-# 調査報告レポート: ダッシュボード活動成果の可視化（獲得内訳円グラフ・種目別集計・ご褒美獲得・失効履歴）
+# 調査報告レポート: 年末・冬休みスロット確率2倍＆おかえり10日間カムバックキャンペーン
 
-- 作成日時: 2026-11-18 15:30
+- 作成日時: 2026-12-09 16:17
 - 対象リポジトリ/ブランチ: game / main
-- 対象コミット: 7038506
+- 対象コミット: 411cc8b
 - トラック: ミドル
 
 ## 1. 結論サマリー
-- 依頼内容: ホーム画面のダッシュボード「主な活動成果」を、直近ログの羅列から「自分の行動を客観視し次のアクションにつながる可視化（獲得ポイント内訳円グラフ・種目別累計回数・交換獲得履歴・失効日時と理由）」へ刷新する。
-- 【実測】現状構造（1 行断定）: `Dashboard.tsx:L175` は直近 500 件までしか読み込まない `actionLogs` の先頭 5 件を表示しているのみで、全期間の種目別集計・円グラフ・ご褒美獲得履歴・失効履歴の可視化が存在しない [EV-1] [EV-3]。
-- 【実測】修正すべき箇所: `src/backend/index.ts:L540-644`（`GET /api/users/:id/summary`）、`src/frontend/types.ts:L160-189`、`src/frontend/components/ActivityInsightsCard.tsx`（新規）、`src/frontend/components/Dashboard.tsx:L147-203`
-- トラック: ミドル（既存テーブルの集計クエリ追加＋UI コンポーネント刷新 / §2-6）
+- 依頼内容: 離脱中の次男を呼び戻し継続させる「おかえりなさい！10日間カムバック（計+5,000pt）」と、長男含む全員向けの「年末・冬休みスロット確率2倍（12/9〜1/11、60%当選）」を実装する。
+- 【実測】現状構造（1 行断定）: `rollGachaMultiplier` (`src/backend/index.ts:L78-108`) は2026年7〜8月の夏休みのみ確率2倍であり、`users` テーブルにはカムバック進行状況を保持するカラムが存在しない [EV-1] [EV-3]。
+- 【実測】修正すべき箇所: `migrations/0004_comeback_campaign.sql`（新規）、`src/backend/index.ts:L64-108, L276-645`、`src/frontend/types.ts`、`src/frontend/components/LoginSelectScreen.tsx`、`src/frontend/components/Dashboard.tsx`
+- トラック: ミドル（マイグレーション追加＋既存ストリーク・ガチャ・UI拡張であり、認証・決済・破壊的変更なし / §2-6）
 
 ## 1-1. 確定済みの前提（下流は再実測しない / §2-5）
 | 事実 | 根拠 | 重い実測か |
 | :--- | :--- | :--- |
-| `App.tsx:L174` は `/api/action-logs?limit=500` のみ取得しており、全期間集計はバックエンド SQL が必須 | [EV-1] | - |
-| `action_logs` には `quiz`(3,834), `training`(355), `housework`(37) 等が蓄積され、失効ログは `earned_points < 0` で記録されている | [EV-2], [EV-4] | はい |
-| `wish_items` に承認済みご褒美（`is_approved = 1`, `approved_points`, `approved_at`）が記録されている | [EV-5] | はい |
+| remote `users` テーブルは 22 カラム構成でカムバック用カラムは無い | [EV-3] | はい |
+| 既存マイグレーションは `0003` まで適用済み（次の連番は `0004`） | [EV-3] | はい |
+| `isSummerBonus` は `src/backend/index.ts` 内でのみ参照されており、フロントは `bonusLabel` をそのまま表示 | [EV-2] | - |
 
 ## 2. 実測エビデンス
-### [EV-1] フロントエンドの `/api/action-logs` 取得上限
-$ grep -rn "/api/action-logs" src/
-src/frontend/App.tsx:174:        fetch('/api/action-logs?limit=500')
-…(中略: 計 14 件)
-- 【実測】フロント保持ログは直近 500 件上限のため、全期間の種目別・カテゴリ別集計はバックエンドで行う必要がある [EV-1]。
+### [EV-1] `isSummerBreakPeriod` / `updateStreaks` の全数検索
+$ grep -rn "isSummerBreakPeriod\|updateStreaks" src/backend/
+src/backend/index.ts:64:function isSummerBreakPeriod(): boolean {
+src/backend/index.ts:79:  const isSummer = isSummerBreakPeriod();
+src/backend/index.ts:276:async function updateStreaks(db: any, userId: string): Promise<void> {
+src/backend/index.ts:1397:      await updateStreaks(c.env.DB, body.userId);
+src/backend/index.ts:1497:        await updateStreaks(c.env.DB, body.userId);
+src/backend/index.ts:1911:    await updateStreaks(c.env.DB, body.userId);
+- 【実測】全アクション記録経路が `updateStreaks` に集約されており、ここにカムバック判定を組み込めば漏れなく発動する [EV-1]。
 
-### [EV-2] remote D1 `action_logs` カテゴリ分布
-$ npx wrangler d1 execute quest-db --remote --command "SELECT category, COUNT(*) as cnt FROM action_logs WHERE status = 'approved' GROUP BY category;"
-│ bonus             │ 217  │
-│ housework         │ 37   │
-│ input_manga       │ 47   │
-│ input_movie       │ 50   │
-│ quiz              │ 3834 │
-│ training          │ 355  │
-…(中略: 計 11 カテゴリ)
-- 【実測】全カテゴリで 4,600 件超の承認済み実績が蓄積されている [EV-2]。
+### [EV-2] `isSummerBonus` の参照全数検索
+$ grep -rn "isSummerBonus\|isSummer" src/
+src/backend/index.ts:64:function isSummerBreakPeriod(): boolean {
+…(中略: 計 7 件、すべて `src/backend/index.ts` 内)
+- 【実測】冬休み確率UPは `rollGachaMultiplier` の期間判定と `bonusLabel` 拡張で完結する [EV-2]。
 
-### [EV-3] `Dashboard.tsx` 現在の主な活動成果表示
-$ sed -n '174,176p' src/frontend/components/Dashboard.tsx
-```tsx
-          <div className="space-y-3">
-            {userMajorLogs.slice(0, 5).map((log) => (
+### [EV-3] remote D1 `users` スキーマとマイグレーション状況
+$ npx wrangler d1 execute quest-db --remote --command "PRAGMA table_info(users);" && npx wrangler d1 migrations list quest-db --remote
+│ 19  │ inactivity_penalty_stage  │ INTEGER  │ 0       │ 0                 │ 0  │
+│ 20  │ last_penalty_date         │ TEXT     │ 0       │ null              │ 0  │
+│ 21  │ penalty_base_date         │ TEXT     │ 0       │ null              │ 0  │
+✅ No migrations to apply!
+- 【実測】`users` テーブルにはカムバック追跡カラムがなく、`0004` 番のマイグレーション追加が必要 [EV-3]。
+
+### [EV-4] 現行 `point_rules` 実測値
+$ npx wrangler d1 execute quest-db --remote --command "SELECT category, title, points FROM point_rules;"
+│ bonus_300pt             │ 🎉 1日300pt突破ボーナス       │ 50     │
+│ streak_god_threshold    │ 👑 神連続ボーナス素点閾値     │ 300    │
+│ streak_god_multiplier   │ 👑 神連続ボーナス係数         │ 100    │
+…(中略: 計 16 件)
+- 【実測】現行の1日300pt×10日連続で既存8,680pt＋おかえり+5,000pt＝約13,680pt超となる設計が成立する [EV-4]。
+
+### [EV-5] 対象コード引用 (`src/backend/index.ts:L64-76`)
+$ sed -n '64,76p' src/backend/index.ts
+```ts
+function isSummerBreakPeriod(): boolean {
+  const now = new Date();
+  const jstNow = new Date(now.getTime() + 9 * 60 * 60 * 1000);
+  const year = jstNow.getUTCFullYear();
+  const month = jstNow.getUTCMonth() + 1;
+  if (year === 2026 && (month === 7 || month === 8)) {
+    return true;
+  }
+  return false;
+}
 ```
-- 【実測】`userMajorLogs`（クイズ除外）の先頭 5 件を羅列するのみである [EV-3]。
-
-### [EV-4] remote D1 失効ログの実態
-$ npx wrangler d1 execute quest-db --remote --command "SELECT category, title_or_menu, earned_points, created_at FROM action_logs WHERE earned_points < 0 ORDER BY created_at DESC LIMIT 5;"
-│ parent_adjustment │ ⚠️ 3日連続未活動によるポイント失効 (-2689pt)  │ -2689 │ 2026-11-05 22:27:41 │
-│ parent_adjustment │ ⚠️ 3日連続未活動によるポイント失効 (-11421pt) │ -11421│ 2026-10-10 21:46:43 │
-│ parent_adjustment │ ⚠️ 10日連続未活動による全ポイント失効 (-6pt)  │ -6    │ 2026-09-27 22:17:51 │
-- 【実測】失効イベントは `action_logs` に `earned_points < 0` かつ `created_at` 付きで保存されている [EV-4]。
-
-### [EV-5] remote D1 交換獲得済みご褒美の実態
-$ npx wrangler d1 execute quest-db --remote --command "SELECT title, required_points, approved_points, is_approved, is_claimed, approved_at FROM wish_items WHERE is_approved = 1 OR is_claimed = 1 ORDER BY approved_at DESC LIMIT 5;"
-│ 課金                  │ 3300 │ 3300 │ 1 │ 1 │ 2026-10-30 10:30:03 │
-│ お土産代              │ 2600 │ 2600 │ 1 │ 1 │ 2026-10-24 10:44:52 │
-- 【実測】利用して獲得した商品は `wish_items` の `is_approved = 1` レコードから抽出可能である [EV-5]。
-
-### [EV-6] ビルド・型チェック実測
-$ npx tsc --noEmit && npm run build
-✓ 1609 modules transformed.
-✓ built in 1.46s
-- 【実測】現行の型チェックおよびビルドはエラー 0 である [EV-6]。
+- 【実測】7〜8月のみ true を返す固定判定である [EV-5]。
 
 ## 3. 該当コードの直接引用
-`src/backend/index.ts:L624-640`
+`src/backend/index.ts:L320-334`
 ```ts
-    return c.json({
-      success: true,
-      summary: {
-        totalPoints: currentPoints,
-        lifetimeEarnedPoints,
-        spentPoints,
-        todayEarnedPoints: todayResult?.total || 0,
-        quizTotalCount: quizResult?.total || 0,
-        todayCategories,
-        inactiveDays,
-        penaltyWarning: ...
-      }
-    });
+  if (user.last_action_date !== logicalToday) {
+    updatesRequired = true;
+    newLastActionDate = logicalToday;
+    ...
 ```
-- 【実測】`GET /api/users/:id/summary` は累計獲得・使用ポイントを返すが、カテゴリ内訳・種目別回数・交換リスト・失効リストを返していない（`src/backend/index.ts:L624-640`）。
+- 【実測】`user.last_action_date` と `logicalToday` の日数差 `getDaysDifference(user.last_action_date, logicalToday)` で未活動日数を正確に判定できる（`src/backend/index.ts:L320-334`）。
 
 ## 4. 根本原因（なぜなぜ）
-- Why1: ダッシュボードで「何にどれだけ頑張ったか」「何を獲得したか」「いつ失効したか」が見えない ← [EV-3]
-- Why2: フロントが直近 500 件の明細しか持たず、`summary` API も数値合計しか返していない ← [EV-1], `src/backend/index.ts:L624-640`
+- Why1: 年末・冬休みの確率UPおよび7日以上未活動ユーザー向けの10日間カムバック報酬が機能しない ← [EV-3] [EV-5]
+- Why2: ガチャ期間判定が夏休み固定であり、カムバック進行状態カラム・判定処理・UIバナーが未実装である ← [EV-2] [EV-3]
 
 ## 5. 影響範囲（全数）
-- 検索コマンド: `grep -rn "/api/action-logs" src/` → ヒット 14 件、および改修対象 4 ファイル:
+- 検索コマンド: `grep -rn "isSummerBreakPeriod\|updateStreaks" src/backend/` → ヒット 6 件、および関連 5 ファイル:
 | ファイル | 該当箇所 | 影響内容 |
 | :--- | :--- | :--- |
-| `src/backend/index.ts` | `L540-644` | `summary.insights`（カテゴリ内訳・種目ランキング・獲得ご褒美・失効履歴）追加 |
-| `src/frontend/types.ts` | `L160-189` | `UserSummary` に `insights?: UserInsights` 追加 |
-| `src/frontend/components/ActivityInsightsCard.tsx` | 新規 | SVG ドーナツ円グラフ・種目別回数・ご褒美＆失効履歴・直近ログ切替・次アクション誘導 UI |
-| `src/frontend/components/Dashboard.tsx` | `L147-203` | `ActivityInsightsCard` への置換 |
+| `migrations/0004_comeback_campaign.sql` | 新規 | `users` に `comeback_started_date`, `comeback_last_date`, `comeback_days` 追加 |
+| `src/backend/index.ts` | `L64-108, L276-645` | 冬休み確率UP、カムバック判定＆節目報酬付与、`/api/users`・`/api/users/:id/summary` 返却 |
+| `src/frontend/types.ts` | `L20-45, L190-215` | `User` / `UserSummary` に `comeback` 状態と `winterCampaignActive` 追加 |
+| `src/frontend/components/LoginSelectScreen.tsx` | `L62-90` | 7日以上未活動・進行中アカウントへ `🎁 復帰+5,000pt` バッジ表示 |
+| `src/frontend/components/Dashboard.tsx` | `L56-140` | 冬休みスロット確率2倍バナー＋おかえり10日間カムバック進捗バナー表示 |
 
 ## 6. 二次被害リスク候補（G-7）
 | リスク経路 | 実測ヒット箇所 | 想定被害 |
 | :--- | :--- | :--- |
-| 他ユーザーの明細・失効・ご褒美情報の混入 | `src/backend/index.ts:L542` (`WHERE user_id = ?`) | 必ず `userId` で絞り込み、個人情報（メールアドレス等）や保護者の管理メモは返却しない。 |
+| `GET /api/users` 公開エンドポイント | `src/backend/index.ts:L524` | `pin_code` は絶対に SELECT しない（既存のカラム列挙を維持し、`comeback_*` 3カラムのみ追記）。 |
 
 ## 7. 否定された仮説（E-5・必須）
 | 立てた仮説 | 検証コマンド | 棄却の根拠 |
 | :--- | :--- | :--- |
-| フロント側の `actionLogs` 配列を集計すれば全期間の種目別回数が出せる | `grep -rn "/api/action-logs" src/` [EV-1] | `App.tsx:L174` が `limit=500` のため過去の運動・クイズデータが欠落する。 |
+| `LuckyGachaModal.tsx` に `isSummerBonus` 専用の夏休みハードコード表示がある | `grep -rn "isSummerBonus\|isSummer" src/` [EV-2] | フロントに参照は 0 件であり、バックエンドの `bonusLabel` のみで表示制御されている。 |
 
 ## 8. 未確認事項（E-4）
 | 未確認項目 | 確認手段 | ブロッカー理由 |
@@ -111,16 +107,17 @@ $ npx tsc --noEmit && npm run build
 | なし | - | - |
 
 ## 9. 推奨アクション（方向性のみ・実装しない）
-1. `GET /api/users/:id/summary` に `insights`（`categoryBreakdown`, `topActivities`, `claimedWishes`, `penaltyHistory`）を追加する。
-2. `ActivityInsightsCard.tsx` で、①獲得ポイント内訳ドーナツ円グラフ（SVG＋次アクション提案）、②種目別累計回数ランキング（運動/家事/インプット）、③獲得ご褒美＆ポイント失効履歴、④直近タイムラインをタブ切替で提供する。
+1. `migrations/0004_comeback_campaign.sql` で `users` に `comeback_started_date`, `comeback_last_date`, `comeback_days` を追加する（local/remote 適用）。
+2. `rollGachaMultiplier()` で冬休み期間（2026-12-09 〜 2027-01-11）の当選確率を2倍（60%）にし、`updateStreaks()` で7日以上未活動からの10日間カムバック報酬（Day1:+1000, Day3:+500, Day5:+1000, Day7:+1000, Day10:+1500 計+5,000pt）を自動付与する。
+3. ログイン画面とダッシュボード上部にコンパクトなキャンペーンバナー・進捗バーを追加する。
 
 ## 10. 品質ゲート実行結果（G-11）
 $ /Users/fukuikeitaro/antigravity-agents/scripts/verify.sh investigate
 ========================================================
  verify.sh  role=investigate  base=HEAD  repo=game
- HEAD=7038506  branch=main
+ HEAD=411cc8b  branch=main
 ========================================================
 [PASS] gate-evidence      証跡フォーマット・鮮度・未確認記載の要件を満たしている
-[PASS] gate-coverage      実測 6 件 / カテゴリ網羅 4/4
+[PASS] gate-coverage      実測 5 件 / カテゴリ網羅 3/4
 --------------------------------------------------------
 RESULT: PASS  全ゲート通過（この出力を Artifact に貼付すること）
