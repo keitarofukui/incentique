@@ -1062,44 +1062,6 @@ app.get('/api/rivals', async (c) => {
 // ==========================================
 app.get('/api/point-rules', async (c) => {
   try {
-    try {
-      await c.env.DB.prepare(
-        "INSERT OR IGNORE INTO point_rules (category, title, points, description) VALUES ('input_drama', 'ドラマインプット', 5, 'ドラマを観て感想メモ・レビューを提出')"
-      ).run();
-      await c.env.DB.prepare(
-        "INSERT OR IGNORE INTO point_rules (category, title, points, description) VALUES ('bonus_300pt', '🎉 1日300pt突破ボーナス', 200, 'ボーナス・ガチャ倍率を除いた1日の素点が300ptを超えた時の単発ボーナス')"
-      ).run();
-      await c.env.DB.prepare(
-        "INSERT OR IGNORE INTO point_rules (category, title, points, description) VALUES ('bonus_500pt', '🔥 1日500pt突破ボーナス', 300, 'ボーナス・ガチャ倍率を除いた1日の素点が500ptを超えた時の単発ボーナス')"
-      ).run();
-      await c.env.DB.prepare(
-        "INSERT OR IGNORE INTO point_rules (category, title, points, description) VALUES ('bonus_1000pt', '🤯 1日1000pt突破ボーナス', 500, 'ボーナス・ガチャ倍率を除いた1日の素点が1000ptを超えた時の単発ボーナス')"
-      ).run();
-      await c.env.DB.prepare(
-        "INSERT OR IGNORE INTO point_rules (category, title, points, description) VALUES ('bonus_all_category', '🎯 全カテゴリ制覇ボーナス', 100, '1日でクイズ・インプット・運動・家事・食事の5カテゴリすべてを記録した時の単発ボーナス（0で無効化）')"
-      ).run();
-      
-      // 連続ボーナス用 動的ルールキー
-      await c.env.DB.prepare(
-        "INSERT OR IGNORE INTO point_rules (category, title, points, description) VALUES ('streak_milestones', '🔥 連続達成マイルストーン日数', 0, '2,3,4,5,6,7,10,14,21,30,50,100,150,200,250,300,365')"
-      ).run();
-      await c.env.DB.prepare(
-        "INSERT OR IGNORE INTO point_rules (category, title, points, description) VALUES ('streak_daily_multiplier', '🔥 デイリー連続ボーナス係数', 10, 'デイリー連続達成時の1日あたり獲得ポイント (日数 × 係数)')"
-      ).run();
-      await c.env.DB.prepare(
-        "INSERT OR IGNORE INTO point_rules (category, title, points, description) VALUES ('streak_mid_threshold', '💥 中級連続ボーナス素点閾値', 100, '中級連続ボーナス判定に必要な1日の素点 (pt)')"
-      ).run();
-      await c.env.DB.prepare(
-        "INSERT OR IGNORE INTO point_rules (category, title, points, description) VALUES ('streak_mid_multiplier', '💥 中級連続ボーナス係数', 30, '中級連続達成時の1日あたり獲得ポイント (日数 × 係数)')"
-      ).run();
-      await c.env.DB.prepare(
-        "INSERT OR IGNORE INTO point_rules (category, title, points, description) VALUES ('streak_god_threshold', '👑 神連続ボーナス素点閾値', 250, '神連続ボーナス判定に必要な1日の素点 (pt)')"
-      ).run();
-      await c.env.DB.prepare(
-        "INSERT OR IGNORE INTO point_rules (category, title, points, description) VALUES ('streak_god_multiplier', '👑 神連続ボーナス係数', 100, '神連続達成時の1日あたり獲得ポイント (日数 × 係数)')"
-      ).run();
-    } catch (_) {}
-
     const { results } = await c.env.DB.prepare('SELECT * FROM point_rules').all();
     return c.json({ success: true, rules: results });
   } catch (err: any) {
@@ -1234,6 +1196,47 @@ function getQuizCategoryLabel(cat: string): string {
   return labels[cat] || 'クイズ';
 }
 
+/** quiz_questions のフィルタ別 ID リストを app_settings でキャッシュし、maxId 変化時のみ再取得する */
+async function getCachedQuizIds(
+  db: D1Database,
+  cacheKey: string,
+  maxId: number,
+  query: string,
+  params: (string | number)[] = []
+): Promise<number[]> {
+  try {
+    const cacheRow = await db.prepare('SELECT value FROM app_settings WHERE key = ?')
+      .bind(cacheKey)
+      .first<{ value: string }>();
+
+    if (cacheRow?.value) {
+      const parsed = JSON.parse(cacheRow.value);
+      if (Array.isArray(parsed.ids) && parsed.maxId === maxId) {
+        return parsed.ids;
+      }
+    }
+  } catch (err) {
+    console.error(`[QUIZ_CACHE] read failed (${cacheKey})`, err);
+  }
+
+  const idsRes = await db.prepare(query).bind(...params).all<{ id: number }>();
+  const ids = (idsRes.results || [])
+    .map((r) => Number(r.id))
+    .filter((n) => Number.isInteger(n) && n > 0);
+
+  try {
+    await db.prepare(
+      'INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+    )
+      .bind(cacheKey, JSON.stringify({ ids, timestamp: Date.now(), maxId }))
+      .run();
+  } catch (err) {
+    console.error(`[QUIZ_CACHE] write failed (${cacheKey})`, err);
+  }
+
+  return ids;
+}
+
 app.get(API_ROUTES.QUIZZES, async (c) => {
   try {
     const gradeLevel = c.req.query('grade_level');
@@ -1267,40 +1270,15 @@ app.get(API_ROUTES.QUIZZES, async (c) => {
     const maxRow = await c.env.DB.prepare('SELECT MAX(id) as maxId FROM quiz_questions').first<{ maxId: number }>();
     const maxId = Number(maxRow?.maxId) || 0;
 
-    // 1. Get filtered study quiz IDs (cached in app_settings with 24h TTL, invalidated on maxId bump)
+    // 1. Get filtered study quiz IDs (cached in app_settings, invalidated on maxId bump)
     const cacheKey = `quiz_ids_${category || 'all'}_${gradeLevel || 'all'}`;
-    let studyIds: number[] | null = null;
-
-    try {
-      const cacheRow: any = await c.env.DB.prepare(
-        'SELECT value FROM app_settings WHERE key = ?'
-      ).bind(cacheKey).first();
-
-      if (cacheRow && cacheRow.value) {
-        const parsed = JSON.parse(cacheRow.value);
-        const fresh = Date.now() - parsed.timestamp < 24 * 60 * 60 * 1000;
-        if (Array.isArray(parsed.ids) && fresh && parsed.maxId === maxId) {
-          studyIds = parsed.ids;
-        }
-      }
-    } catch (_) {}
-
-    if (studyIds === null) {
-      // Lightweight ID query (only reads id column once per 24h or when questions change)
-      const idsRes = await c.env.DB.prepare(
-        `SELECT id FROM quiz_questions${studyWhere}`
-      ).bind(...studyParams).all();
-
-      studyIds = (idsRes.results || [])
-        .map((r: any) => Number(r.id))
-        .filter((n: number) => Number.isInteger(n) && n > 0);
-
-      try {
-        await c.env.DB.prepare(
-          'INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
-        ).bind(cacheKey, JSON.stringify({ ids: studyIds, timestamp: Date.now(), maxId })).run();
-      } catch (_) {}
-    }
+    const studyIds = await getCachedQuizIds(
+      c.env.DB,
+      cacheKey,
+      maxId,
+      `SELECT id FROM quiz_questions${studyWhere}`,
+      studyParams
+    );
 
     const totalCount = studyIds.length;
     const NEEDED = 45;
@@ -1319,37 +1297,12 @@ app.get(API_ROUTES.QUIZZES, async (c) => {
     // 3. Fetch Anime Break-time Quizzes (3 items) - skip during driving school mode
     let animeQuizzes: Record<string, unknown>[] = [];
     if (studyQuizzes.length > 0 && !isDriving) {
-      const animeCacheKey = 'quiz_ids_anime_manga';
-      let animeIds: number[] | null = null;
-
-      try {
-        const animeCacheRow: any = await c.env.DB.prepare(
-          'SELECT value FROM app_settings WHERE key = ?'
-        ).bind(animeCacheKey).first();
-
-        if (animeCacheRow && animeCacheRow.value) {
-          const parsed = JSON.parse(animeCacheRow.value);
-          const fresh = Date.now() - parsed.timestamp < 24 * 60 * 60 * 1000;
-          if (Array.isArray(parsed.ids) && fresh && parsed.maxId === maxId) {
-            animeIds = parsed.ids;
-          }
-        }
-      } catch (_) {}
-
-      if (animeIds === null) {
-        const animeIdsRes = await c.env.DB.prepare(
-          "SELECT id FROM quiz_questions WHERE category = 'anime_manga'"
-        ).all();
-        animeIds = (animeIdsRes.results || [])
-          .map((r: any) => Number(r.id))
-          .filter((n: number) => Number.isInteger(n) && n > 0);
-
-        try {
-          await c.env.DB.prepare(
-            'INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
-          ).bind(animeCacheKey, JSON.stringify({ ids: animeIds, timestamp: Date.now(), maxId })).run();
-        } catch (_) {}
-      }
+      const animeIds = await getCachedQuizIds(
+        c.env.DB,
+        'quiz_ids_anime_manga',
+        maxId,
+        "SELECT id FROM quiz_questions WHERE category = 'anime_manga'"
+      );
 
       if (animeIds.length > 0) {
         const sampledAnimeIds = sampleRandom(animeIds, 3);
@@ -1400,6 +1353,9 @@ app.get(API_ROUTES.QUIZZES_MOCK, async (c) => {
       return c.json({ success: false, error: 'Invalid examType' }, 400);
     }
 
+    const maxRow = await c.env.DB.prepare('SELECT MAX(id) as maxId FROM quiz_questions').first<{ maxId: number }>();
+    const maxId = Number(maxRow?.maxId) || 0;
+
     if (examType === 'school') {
       const gradeLevel = c.req.query('gradeLevel') || '';
       const subject = c.req.query('subject') || '';
@@ -1419,10 +1375,14 @@ app.get(API_ROUTES.QUIZZES_MOCK, async (c) => {
         subjectWhere = 'category = ?';
         params.push(subject);
       }
-      const idsRes = await c.env.DB.prepare(
-        `SELECT id FROM quiz_questions WHERE ${gradeWhere} AND ${subjectWhere}`
-      ).bind(...params).all<{ id: number }>();
-      const sampledIds = sampleRandom((idsRes.results || []).map((r) => Number(r.id)), 25);
+      const ids = await getCachedQuizIds(
+        c.env.DB,
+        `quiz_mock_ids_school_${gradeLevel}_${subject}`,
+        maxId,
+        `SELECT id FROM quiz_questions WHERE ${gradeWhere} AND ${subjectWhere}`,
+        params
+      );
+      const sampledIds = sampleRandom(ids, 25);
       if (sampledIds.length === 0) {
         return c.json({ success: false, error: '該当問題がありません' }, 404);
       }
@@ -1444,10 +1404,13 @@ app.get(API_ROUTES.QUIZZES_MOCK, async (c) => {
     }
 
     if (examType === 'karimen') {
-      const idsRes = await c.env.DB.prepare(
+      const ids = await getCachedQuizIds(
+        c.env.DB,
+        'quiz_mock_ids_karimen',
+        maxId,
         "SELECT id FROM quiz_questions WHERE category = 'driving_karimen'"
-      ).all<{ id: number }>();
-      const sampledIds = sampleRandom((idsRes.results || []).map((r) => Number(r.id)), 50);
+      );
+      const sampledIds = sampleRandom(ids, 50);
       if (sampledIds.length === 0) {
         return c.json({ success: false, error: '仮免問題が登録されていません' }, 404);
       }
@@ -1469,15 +1432,23 @@ app.get(API_ROUTES.QUIZZES_MOCK, async (c) => {
     }
 
     // honmen: 文章90問(1点) + 危険予測5問(2点)
-    const textIdsRes = await c.env.DB.prepare(
-      "SELECT id FROM quiz_questions WHERE category IN ('driving_karimen', 'driving_honmen')"
-    ).all<{ id: number }>();
-    const hazardIdsRes = await c.env.DB.prepare(
-      "SELECT id FROM quiz_questions WHERE category = 'driving_hazard'"
-    ).all<{ id: number }>();
+    const [textIds, hazardIds] = await Promise.all([
+      getCachedQuizIds(
+        c.env.DB,
+        'quiz_mock_ids_honmen_text',
+        maxId,
+        "SELECT id FROM quiz_questions WHERE category IN ('driving_karimen', 'driving_honmen')"
+      ),
+      getCachedQuizIds(
+        c.env.DB,
+        'quiz_mock_ids_honmen_hazard',
+        maxId,
+        "SELECT id FROM quiz_questions WHERE category = 'driving_hazard'"
+      ),
+    ]);
 
-    const sampledTextIds = sampleRandom((textIdsRes.results || []).map((r) => Number(r.id)), 90);
-    const sampledHazardIds = sampleRandom((hazardIdsRes.results || []).map((r) => Number(r.id)), 5);
+    const sampledTextIds = sampleRandom(textIds, 90);
+    const sampledHazardIds = sampleRandom(hazardIds, 5);
 
     const textRows = sampledTextIds.length > 0
       ? ((await c.env.DB.prepare(`SELECT ${QUIZ_SELECT_COLUMNS} FROM quiz_questions WHERE id IN (${sampledTextIds.join(',')})`).all()).results || []) as Record<string, unknown>[]
@@ -1895,27 +1866,6 @@ app.delete('/api/training-menus/:id', async (c) => {
 // ==========================================
 app.get('/api/housework-menus', async (c) => {
   try {
-    try {
-      await c.env.DB.prepare(`
-        CREATE TABLE IF NOT EXISTS housework_menus (
-          id TEXT PRIMARY KEY,
-          menu_name TEXT NOT NULL,
-          default_points INTEGER DEFAULT 30,
-          icon TEXT DEFAULT '🧹',
-          description TEXT,
-          created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-        );
-      `).run();
-      await c.env.DB.prepare(`
-        INSERT OR IGNORE INTO housework_menus (id, menu_name, default_points, icon, description) VALUES
-        ('hw_laundry_hang', '洗濯物を干す', 30, '🧺', '洗濯物を干す作業を行う'),
-        ('hw_laundry_fold', '洗濯物を畳む', 30, '👕', '畳んでたたんで収納する'),
-        ('hw_cook_one', 'ご飯を作る（1品）', 30, '🍳', '料理を1品作る'),
-        ('hw_plan_menu', '献立を考える', 20, '💡', '1日または1食の献立を提案する'),
-        ('hw_trash', 'ゴミを捨てる', 10, '🗑️', '家中のゴミを集めて集積所へ出す');
-      `).run();
-    } catch (_) {}
-
     const { results } = await c.env.DB.prepare('SELECT * FROM housework_menus ORDER BY created_at ASC').all();
     return c.json({ success: true, menus: results });
   } catch (err: any) {
@@ -1993,6 +1943,7 @@ app.get('/api/action-logs', async (c) => {
     const date = c.req.query('date');
     const page = parseInt(c.req.query('page') || '1', 10);
     const limit = parseInt(c.req.query('limit') || '50', 10);
+    const includeCount = c.req.query('include_count') === '1' || c.req.query('include_count') === 'true';
     const offset = (page - 1) * limit;
 
     let baseQuery = ' FROM action_logs JOIN users ON action_logs.user_id = users.id';
@@ -2012,9 +1963,13 @@ app.get('/api/action-logs', async (c) => {
       params.push(status);
     }
     if (date) {
-      conditions.push("date(datetime(action_logs.created_at, '+5 hours')) = ?");
-      countConditions.push("date(datetime(created_at, '+5 hours')) = ?");
-      params.push(date);
+      conditions.push(
+        "action_logs.created_at >= datetime(?, '-1 day') AND action_logs.created_at < datetime(?, '+2 days') AND date(datetime(action_logs.created_at, '+5 hours')) = ?"
+      );
+      countConditions.push(
+        "created_at >= datetime(?, '-1 day') AND created_at < datetime(?, '+2 days') AND date(datetime(created_at, '+5 hours')) = ?"
+      );
+      params.push(date, date, date);
     }
 
     if (conditions.length > 0) {
@@ -2022,16 +1977,30 @@ app.get('/api/action-logs', async (c) => {
       countBaseQuery += ' WHERE ' + countConditions.join(' AND ');
     }
 
-    // 総件数の取得（users JOIN を省いて rows_read を半減）
-    const countQuery = 'SELECT COUNT(*) as total' + countBaseQuery;
-    const countResult: any = await c.env.DB.prepare(countQuery).bind(...params).first();
-    const totalCount = countResult?.total || 0;
-
     // データ一覧の取得
     const dataQuery = 'SELECT action_logs.*, users.name as user_name' + baseQuery + ' ORDER BY action_logs.created_at DESC LIMIT ? OFFSET ?';
     const dataParams = [...params, limit, offset];
-    
-    const { results } = await c.env.DB.prepare(dataQuery).bind(...dataParams).all();
+
+    let totalCount: number;
+    let totalPages: number;
+    let results: Record<string, unknown>[];
+
+    if (includeCount) {
+      // 総件数の取得（ページネーションが必要な保護者ポータル等のみ実行）
+      const countQuery = 'SELECT COUNT(*) as total' + countBaseQuery;
+      const [countResult, dataResult] = await Promise.all([
+        c.env.DB.prepare(countQuery).bind(...params).first<{ total: number }>(),
+        c.env.DB.prepare(dataQuery).bind(...dataParams).all(),
+      ]);
+      totalCount = countResult?.total || 0;
+      totalPages = Math.ceil(totalCount / limit);
+      results = dataResult.results || [];
+    } else {
+      const dataResult = await c.env.DB.prepare(dataQuery).bind(...dataParams).all();
+      results = dataResult.results || [];
+      totalCount = results.length;
+      totalPages = 1;
+    }
 
     return c.json({
       success: true,
@@ -2040,7 +2009,7 @@ app.get('/api/action-logs', async (c) => {
         page,
         limit,
         totalCount,
-        totalPages: Math.ceil(totalCount / limit)
+        totalPages
       }
     });
   } catch (err: any) {
@@ -2156,13 +2125,6 @@ app.delete('/api/action-logs/:id', async (c) => {
 
 app.get('/api/wish-items', async (c) => {
   try {
-    try {
-      await c.env.DB.prepare("ALTER TABLE wish_items ADD COLUMN item_type TEXT DEFAULT 'goods'").run();
-    } catch (_) {}
-    try {
-      await c.env.DB.prepare("ALTER TABLE wish_items ADD COLUMN product_url TEXT").run();
-    } catch (_) {}
-
     const userId = c.req.query('user_id');
     let query = 'SELECT wish_items.*, users.name as user_name FROM wish_items JOIN users ON wish_items.user_id = users.id';
     const params: any[] = [];
@@ -2183,13 +2145,6 @@ app.get('/api/wish-items', async (c) => {
 
 app.post('/api/wish-items', async (c) => {
   try {
-    try {
-      await c.env.DB.prepare("ALTER TABLE wish_items ADD COLUMN item_type TEXT DEFAULT 'goods'").run();
-    } catch (_) {}
-    try {
-      await c.env.DB.prepare("ALTER TABLE wish_items ADD COLUMN product_url TEXT").run();
-    } catch (_) {}
-
     const body = await c.req.json<{
       userId: string;
       title: string;
@@ -2263,10 +2218,6 @@ app.put('/api/wish-items/:id/claim', async (c) => {
 
     // Trigger notification
     try {
-      await c.env.DB.prepare(
-        'CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)'
-      ).run();
-
       const emailRow: any = await c.env.DB.prepare(
         'SELECT value FROM app_settings WHERE key = ?'
       )
@@ -2340,10 +2291,9 @@ app.put('/api/wish-items/:id/claim', async (c) => {
 
 app.get('/api/settings', async (c) => {
   try {
-    await c.env.DB.prepare(
-      'CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)'
-    ).run();
-    const rows = await c.env.DB.prepare('SELECT * FROM app_settings').all();
+    const rows = await c.env.DB.prepare(
+      "SELECT key, value FROM app_settings WHERE key NOT LIKE 'quiz_%' AND key NOT LIKE 'user_summary_%' AND key != 'parent_pin'"
+    ).all();
     const settings: { [key: string]: string } = {};
     if (rows.results) {
       rows.results.forEach((r: any) => {
@@ -2360,9 +2310,6 @@ app.put('/api/settings', async (c) => {
   try {
     const body = await c.req.json<{ key: string; value: string }>();
     await c.env.DB.prepare(
-      'CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)'
-    ).run();
-    await c.env.DB.prepare(
       'INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
     )
       .bind(body.key, body.value)
@@ -2376,9 +2323,6 @@ app.put('/api/settings', async (c) => {
 app.post('/api/parent/verify-pin', async (c) => {
   try {
     const body = await c.req.json<{ pin: string }>();
-    await c.env.DB.prepare(
-      'CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)'
-    ).run();
     const row: any = await c.env.DB.prepare('SELECT value FROM app_settings WHERE key = \'parent_pin\'').first();
     const targetPin = row?.value || '1234';
 
@@ -2398,9 +2342,6 @@ app.put('/api/parent/set-pin', async (c) => {
     if (!body.newPin || body.newPin.length !== 4 || !/^\d{4}$/.test(body.newPin)) {
       return c.json({ success: false, error: '4桁の数字を入力してください' }, 400);
     }
-    await c.env.DB.prepare(
-      'CREATE TABLE IF NOT EXISTS app_settings (key TEXT PRIMARY KEY, value TEXT)'
-    ).run();
     await c.env.DB.prepare(
       'INSERT INTO app_settings (key, value) VALUES (\'parent_pin\', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
     ).bind(body.newPin).run();
