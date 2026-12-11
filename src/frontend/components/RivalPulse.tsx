@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { User, ActionLog } from '../types';
 import { Flame, Swords, Crown, Sunrise, ChevronDown, ChevronUp, Clock, Sparkles } from 'lucide-react';
 import { logLogicalDateStr, todayLogicalDateStr, toLocalDateStr, parseLogDate } from '../dateUtils';
+import { fetchPointRules } from '../pointRulesCache';
 
 interface RivalPulseProps {
   users: User[];
@@ -131,21 +132,20 @@ export const RivalPulse: React.FC<RivalPulseProps> = ({
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch('/api/point-rules')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.rules) {
-          const map: { [cat: string]: number } = {};
-          const descMap: { [cat: string]: string } = {};
-          data.rules.forEach((r: any) => {
-            map[r.category] = r.points;
-            if (r.description) descMap[r.category] = r.description;
-          });
-          setRulePoints((prev) => ({ ...prev, ...map }));
-          setRuleDescriptions((prev) => ({ ...prev, ...descMap }));
-        }
+    fetchPointRules()
+      .then((rules) => {
+        const map: { [cat: string]: number } = {};
+        const descMap: { [cat: string]: string } = {};
+        rules.forEach((r) => {
+          map[r.category] = r.points;
+          if (r.description) descMap[r.category] = r.description;
+        });
+        setRulePoints((prev) => ({ ...prev, ...map }));
+        setRuleDescriptions((prev) => ({ ...prev, ...descMap }));
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.error('[RivalPulse] Failed to load point rules', err);
+      });
   }, []);
 
   const dynamicMilestones = useMemo(() => {

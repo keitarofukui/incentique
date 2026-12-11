@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { User, ActionLog } from '../types';
 import { todayLogicalDateStr, logLogicalDateStr } from '../dateUtils';
 import { Target, CheckCircle2 } from 'lucide-react';
+import { fetchPointRules } from '../pointRulesCache';
 
 interface AllCategoryCardProps {
   currentUser: User;
@@ -82,17 +83,16 @@ export const AllCategoryCard: React.FC<AllCategoryCardProps> = ({
   const [allCategoryPoints, setAllCategoryPoints] = useState<number>(ALL_CATEGORY_DEFAULT_POINTS);
 
   useEffect(() => {
-    fetch('/api/point-rules')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.rules) {
-          const rule = data.rules.find((r: any) => r.category === 'bonus_all_category');
-          if (rule && Number.isFinite(rule.points)) {
-            setAllCategoryPoints(rule.points);
-          }
+    fetchPointRules()
+      .then((rules) => {
+        const rule = rules.find((r) => r.category === 'bonus_all_category');
+        if (rule && Number.isFinite(rule.points)) {
+          setAllCategoryPoints(rule.points);
         }
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.error('[AllCategoryCard] Failed to load point rules', err);
+      });
   }, []);
 
   const todayStr = todayLogicalDateStr();

@@ -4,6 +4,7 @@ import { BookOpen, Film, Tv, BookMarked, Send, AlertCircle } from 'lucide-react'
 
 import { GachaResult } from './LuckyGachaModal';
 import { SuccessToast } from './SuccessToast';
+import { fetchPointRules } from '../pointRulesCache';
 
 interface InputReviewModalProps {
   currentUser: User | null;
@@ -40,16 +41,15 @@ export const InputReviewModal: React.FC<InputReviewModalProps> = ({
   }, [initialType]);
 
   useEffect(() => {
-    fetch('/api/point-rules')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.rules) {
-          const map: { [cat: string]: number } = {};
-          data.rules.forEach((r: any) => { map[r.category] = r.points; });
-          setRulePoints((prev) => ({ ...prev, ...map }));
-        }
+    fetchPointRules()
+      .then((rules) => {
+        const map: { [cat: string]: number } = {};
+        rules.forEach((r) => { map[r.category] = r.points; });
+        setRulePoints((prev) => ({ ...prev, ...map }));
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.error('[InputReviewModal] Failed to load point rules', err);
+      });
   }, []);
 
   const handleCategoryChange = (newCat: 'input_book' | 'input_movie' | 'input_drama' | 'input_manga') => {

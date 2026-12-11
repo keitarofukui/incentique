@@ -6,6 +6,7 @@ import { ApproveWishModal } from './ApproveWishModal';
 import { ReturnWishModal } from './ReturnWishModal';
 import { AdjustPointsModal } from './AdjustPointsModal';
 import { ParentMemberDashboardCard } from './ParentMemberDashboardCard';
+import { fetchPointRules, invalidatePointRulesCache } from '../pointRulesCache';
 
 interface ParentPortalProps {
   users: User[];
@@ -182,47 +183,42 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
     { category: 'bonus_1000pt', title: '🤯 1日1000pt突破ボーナス', points: 500, description: 'ボーナス・ガチャ倍率を除いた1日の素点が1000ptを超えた時の単発ボーナス（0で無効化）' },
   ];
 
-  const fetchRules = async () => {
+  const fetchRules = async (forceRefresh = false) => {
     try {
-      const res = await fetch('/api/point-rules');
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.rules) {
-          const apiRulesMap = new Map<string, PointRule>();
-          data.rules.forEach((r: PointRule) => {
-            if (r.category !== 'training') {
-              apiRulesMap.set(r.category, r);
-            }
-          });
-
-          // DEFAULT_RULES に記載されたカテゴリでマージ
-          const mergedRules = DEFAULT_RULES.map((defRule) => {
-            const apiRule = apiRulesMap.get(defRule.category);
-            return apiRule ? { ...defRule, points: apiRule.points } : defRule;
-          });
-
-          // APIにのみ存在する新カテゴリも追加
-          apiRulesMap.forEach((rule, cat) => {
-            if (!mergedRules.some((r) => r.category === cat)) {
-              mergedRules.push(rule);
-            }
-          });
-
-          setPointRules(mergedRules);
-          const initialMap: { [cat: string]: number } = {};
-          const initialDescMap: { [cat: string]: string } = {};
-          mergedRules.forEach((r: PointRule) => {
-            initialMap[r.category] = r.points;
-            if (r.description) {
-              initialDescMap[r.category] = r.description;
-            }
-          });
-          setEditingPoints(initialMap);
-          setEditingDescriptions(initialDescMap);
+      const rules = await fetchPointRules(forceRefresh);
+      const apiRulesMap = new Map<string, PointRule>();
+      rules.forEach((r: PointRule) => {
+        if (r.category !== 'training') {
+          apiRulesMap.set(r.category, r);
         }
-      }
+      });
+
+      // DEFAULT_RULES に記載されたカテゴリでマージ
+      const mergedRules = DEFAULT_RULES.map((defRule) => {
+        const apiRule = apiRulesMap.get(defRule.category);
+        return apiRule ? { ...defRule, points: apiRule.points } : defRule;
+      });
+
+      // APIにのみ存在する新カテゴリも追加
+      apiRulesMap.forEach((rule, cat) => {
+        if (!mergedRules.some((r) => r.category === cat)) {
+          mergedRules.push(rule);
+        }
+      });
+
+      setPointRules(mergedRules);
+      const initialMap: { [cat: string]: number } = {};
+      const initialDescMap: { [cat: string]: string } = {};
+      mergedRules.forEach((r: PointRule) => {
+        initialMap[r.category] = r.points;
+        if (r.description) {
+          initialDescMap[r.category] = r.description;
+        }
+      });
+      setEditingPoints(initialMap);
+      setEditingDescriptions(initialDescMap);
     } catch (err) {
-      console.warn('Point rules fetch fallback to local state');
+      console.error('[ParentPortal] Point rules fetch fallback to local state', err);
     }
   };
 
@@ -242,9 +238,10 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
       });
       const data = await res.json();
       if (data.success) {
+        invalidatePointRulesCache(data.rules);
         setSaveSuccess(`ルールを更新・保存しました！`);
         setTimeout(() => setSaveSuccess(''), 3000);
-        fetchRules();
+        fetchRules(true);
       }
     } catch (err) {
       setSaveSuccess(`ルールを更新しました（ローカル反映）`);
@@ -258,6 +255,7 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
       const url = new URL(window.location.origin + '/api/action-logs');
       url.searchParams.append('page', page.toString());
       url.searchParams.append('limit', '50');
+      url.searchParams.append('include_count', '1');
       if (filterUserId && filterUserId !== 'all') {
         url.searchParams.append('user_id', filterUserId);
       }

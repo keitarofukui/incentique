@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Flame, Star, Zap, TrendingUp, Calendar, CheckCircle2, ArrowRight, PartyPopper } from 'lucide-react';
+import { fetchPointRules } from '../pointRulesCache';
 
 interface Props {
   onNavigate: (tab: string) => void;
@@ -10,21 +11,20 @@ export const StreakBonusInfo: React.FC<Props> = ({ onNavigate }) => {
   const [milestoneStr, setMilestoneStr] = useState<string>('2, 3, 4, 5, 6, 7, 10, 14, 21, 30, 50, 100, 150, 200, 250, 300, 365');
 
   useEffect(() => {
-    fetch('/api/point-rules')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.rules) {
-          const map: { [cat: string]: number } = {};
-          data.rules.forEach((r: any) => {
-            map[r.category] = r.points;
-            if (r.category === 'streak_milestones' && r.description) {
-              setMilestoneStr(r.description);
-            }
-          });
-          setRulePoints(map);
-        }
+    fetchPointRules()
+      .then((rules) => {
+        const map: { [cat: string]: number } = {};
+        rules.forEach((r) => {
+          map[r.category] = r.points;
+          if (r.category === 'streak_milestones' && r.description) {
+            setMilestoneStr(r.description);
+          }
+        });
+        setRulePoints(map);
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.error('[StreakBonusInfo] Failed to load point rules', err);
+      });
   }, []);
 
   const dailyMultiplier = Number.isFinite(rulePoints.streak_daily_multiplier) ? rulePoints.streak_daily_multiplier : 10;

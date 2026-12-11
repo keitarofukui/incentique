@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { User, ActionLog, UserSummary } from '../types';
 import { Flame, CheckCircle2, ArrowRight, Zap, AlertTriangle } from 'lucide-react';
 import { logLogicalDateStr, todayLogicalDateStr, getLogicalDaysDiff } from '../dateUtils';
+import { fetchPointRules } from '../pointRulesCache';
 
 interface PersonalStreakCardProps {
   currentUser: User;
@@ -22,21 +23,20 @@ export const PersonalStreakCard: React.FC<PersonalStreakCardProps> = ({
   const [ruleDescriptions, setRuleDescriptions] = useState<{ [cat: string]: string }>({});
 
   useEffect(() => {
-    fetch('/api/point-rules')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.rules) {
-          const map: { [cat: string]: number } = {};
-          const descMap: { [cat: string]: string } = {};
-          data.rules.forEach((r: any) => {
-            map[r.category] = r.points;
-            if (r.description) descMap[r.category] = r.description;
-          });
-          setRulePoints(map);
-          setRuleDescriptions(descMap);
-        }
+    fetchPointRules()
+      .then((rules) => {
+        const map: { [cat: string]: number } = {};
+        const descMap: { [cat: string]: string } = {};
+        rules.forEach((r) => {
+          map[r.category] = r.points;
+          if (r.description) descMap[r.category] = r.description;
+        });
+        setRulePoints(map);
+        setRuleDescriptions(descMap);
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.error('[PersonalStreakCard] Failed to load point rules', err);
+      });
   }, []);
 
   const dynamicMilestones = useMemo(() => {
