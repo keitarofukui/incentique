@@ -558,9 +558,11 @@ async function updateStreaks(db: any, userId: string): Promise<void> {
         FROM action_logs
         WHERE user_id = ?
         AND category = 'bonus'
+        AND created_at >= datetime(?, '-1 day')
+        AND created_at < datetime(?, '+2 days')
         AND title_or_menu LIKE '%【ストリークボーナス】%'
         AND date(datetime(created_at, '+5 hours')) = ?
-      `).bind(userId, logicalToday).first();
+      `).bind(userId, logicalToday, logicalToday, logicalToday).first();
 
       const paidToday = paidResult?.total_paid || 0;
       const stepUpBonus = Math.max(0, targetMaxStreakBonus - paidToday);
@@ -725,36 +727,26 @@ app.get('/api/users/:id/summary', async (c) => {
       }
     }
 
-    // 本日の獲得ポイント
-    const todayResult: any = await c.env.DB.prepare(
-      "SELECT SUM(earned_points) as total FROM action_logs WHERE user_id = ? AND date(datetime(created_at, '+5 hours')) = ?"
-    ).bind(userId, logicalToday).first();
+    // 本日の獲得ポイント・完了カテゴリ＋直近ログID＋交換済みご褒美＋全期間集計キャッシュを並列取得
+    const aggCacheKey = `user_summary_agg_${userId}`;
+    const [todayRowsRes, claimedWishRes, latestLogRow, aggCacheRow] = await Promise.all([
+      c.env.DB.prepare(
+        "SELECT category, COALESCE(SUM(earned_points), 0) as pts FROM action_logs WHERE user_id = ? AND created_at >= datetime(?, '-1 day') AND created_at < datetime(?, '+2 days') AND date(datetime(created_at, '+5 hours')) = ? GROUP BY category"
+      ).bind(userId, logicalToday, logicalToday, logicalToday).all<{ category: string; pts: number }>(),
+      c.env.DB.prepare(
+        'SELECT id, title, required_points, approved_points, item_type, COALESCE(approved_at, created_at) as approved_at FROM wish_items WHERE user_id = ? AND is_approved = 1 ORDER BY COALESCE(approved_at, created_at) DESC LIMIT 20'
+      ).bind(userId).all<{ id: string; title: string; required_points: number; approved_points: number | null; item_type: string | null; approved_at: string }>(),
+      c.env.DB.prepare(
+        'SELECT id, created_at FROM action_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 1'
+      ).bind(userId).first<{ id: string; created_at: string }>(),
+      c.env.DB.prepare(
+        'SELECT value FROM app_settings WHERE key = ?'
+      ).bind(aggCacheKey).first<{ value: string }>(),
+    ]);
 
-    // クイズ累積正解数
-    const quizResult: any = await c.env.DB.prepare(
-      "SELECT COUNT(*) as total FROM action_logs WHERE user_id = ? AND category = 'quiz' AND status = 'approved'"
-    ).bind(userId).first();
-
-    // 累計獲得pt（交換で減らない「これまで稼いだ総額」）。
-    // current_points は交換承認で減算されるため残高しか表せない。稼いだ総額の
-    // 台帳は action_logs 側にあるので、そこから毎回集計する（累計用カラムは持たない）。
-    // status='approved' で絞るのは必須: pending は current_points にも加算されて
-    // いないため、混ぜると未加算分だけ累計が過大になる。
-    const lifetimeResult: any = await c.env.DB.prepare(
-      "SELECT COALESCE(SUM(earned_points), 0) as lifetime FROM action_logs WHERE user_id = ? AND status = 'approved'"
-    ).bind(userId).first();
-
-    const lifetimeEarnedPoints = Number(lifetimeResult?.lifetime) || 0;
-    // 交換に使った分は wish_items から別集計せず差分で出す。そうすれば
-    // 「累計 - 使用 = 所持」が画面上で必ず成立し、2 系統の集計がズレる余地がない。
-    const spentPoints = Math.max(0, lifetimeEarnedPoints - currentPoints);
-
-    // 本日の完了カテゴリ一覧
-    const categoriesResult: any = await c.env.DB.prepare(
-      "SELECT DISTINCT category FROM action_logs WHERE user_id = ? AND date(datetime(created_at, '+5 hours')) = ?"
-    ).bind(userId, logicalToday).all();
-
-    const categoryList = (categoriesResult.results || []).map((r: any) => r.category);
+    const todayRows = todayRowsRes.results || [];
+    const todayEarnedPoints = todayRows.reduce((sum, r) => sum + (Number(r.pts) || 0), 0);
+    const categoryList = todayRows.map((r) => r.category);
     const todayCategories: { [key: string]: boolean } = {
       quiz: categoryList.includes('quiz') || categoryList.includes('study'),
       study: categoryList.includes('quiz') || categoryList.includes('study'),
@@ -766,58 +758,126 @@ app.get('/api/users/:id/summary', async (c) => {
       eat_rice: categoryList.includes('eat_rice') || categoryList.includes('eat_meat'),
     };
 
-    // 全期間の横断集計（円グラフ・種目別回数・交換ご褒美・失効履歴）
-    const [catBreakdownRes, topActRes, claimedWishRes, penaltyRes] = await Promise.all([
-      c.env.DB.prepare(
-        "SELECT category, COUNT(*) as cnt, COALESCE(SUM(earned_points), 0) as pts FROM action_logs WHERE user_id = ? AND status = 'approved' AND earned_points > 0 GROUP BY category"
-      ).bind(userId).all<{ category: string; cnt: number; pts: number }>(),
-      c.env.DB.prepare(
-        "SELECT category, title_or_menu, COUNT(*) as cnt, COALESCE(SUM(earned_points), 0) as pts FROM action_logs WHERE user_id = ? AND status = 'approved' AND earned_points > 0 AND category IN ('training', 'housework', 'input_book', 'input_manga', 'input_movie', 'input_drama', 'eat_rice', 'eat_meat') GROUP BY category, title_or_menu ORDER BY cnt DESC LIMIT 30"
-      ).bind(userId).all<{ category: string; title_or_menu: string; cnt: number; pts: number }>(),
-      c.env.DB.prepare(
-        'SELECT id, title, required_points, approved_points, item_type, COALESCE(approved_at, created_at) as approved_at FROM wish_items WHERE user_id = ? AND is_approved = 1 ORDER BY COALESCE(approved_at, created_at) DESC LIMIT 20'
-      ).bind(userId).all<{ id: string; title: string; required_points: number; approved_points: number | null; item_type: string | null; approved_at: string }>(),
-      c.env.DB.prepare(
-        "SELECT id, title_or_menu, review_text, earned_points, created_at FROM action_logs WHERE user_id = ? AND earned_points < 0 AND (title_or_menu LIKE '%失効%' OR review_text LIKE '%失効%') ORDER BY created_at DESC LIMIT 20"
-      ).bind(userId).all<{ id: string; title_or_menu: string; review_text: string | null; earned_points: number; created_at: string }>(),
-    ]);
+    const latestLogKey = latestLogRow ? `${latestLogRow.id}:${latestLogRow.created_at}` : 'empty';
+    type SummaryAggCache = {
+      v: number;
+      latestLogKey: string;
+      lifetimeEarnedPoints: number;
+      quizTotalCount: number;
+      categoryBreakdown: { group: string; label: string; points: number; count: number }[];
+      topActivities: { category: string; title: string; count: number; points: number }[];
+      penaltyHistory: { id: string; title: string; reason: string; points: number; createdAt: string }[];
+    };
 
-    type GroupKey = 'quiz' | 'training' | 'housework' | 'input' | 'meal' | 'bonus';
-    const GROUP_META: Record<GroupKey, string> = {
-      quiz: 'クイズ・勉強',
-      training: '運動',
-      housework: '家事',
-      input: 'インプット',
-      meal: '食事',
-      bonus: 'ボーナス等',
-    };
-    const toGroup = (cat: string): GroupKey => {
-      if (cat === 'quiz' || cat === 'study') return 'quiz';
-      if (cat === 'training') return 'training';
-      if (cat === 'housework') return 'housework';
-      if (cat.startsWith('input_')) return 'input';
-      if (cat.startsWith('eat_')) return 'meal';
-      return 'bonus';
-    };
-    const groupAcc = new Map<GroupKey, { points: number; count: number }>();
-    for (const row of catBreakdownRes.results || []) {
-      const g = toGroup(row.category);
-      const cur = groupAcc.get(g) || { points: 0, count: 0 };
-      cur.points += Number(row.pts) || 0;
-      cur.count += Number(row.cnt) || 0;
-      groupAcc.set(g, cur);
+    let cachedAgg: SummaryAggCache | null = null;
+    if (aggCacheRow?.value) {
+      try {
+        const parsed = JSON.parse(aggCacheRow.value) as SummaryAggCache;
+        if (parsed && parsed.v === 1 && parsed.latestLogKey === latestLogKey) {
+          cachedAgg = parsed;
+        }
+      } catch (err) {
+        console.error('[USER_SUMMARY] failed to parse agg cache', err);
+      }
     }
-    const categoryBreakdown = Array.from(groupAcc.entries())
-      .map(([group, val]) => ({ group, label: GROUP_META[group], points: val.points, count: val.count }))
-      .filter((item) => item.points > 0)
-      .sort((a, b) => b.points - a.points);
 
-    const topActivities = (topActRes.results || []).map((r) => ({
-      category: r.category,
-      title: r.title_or_menu,
-      count: Number(r.cnt) || 0,
-      points: Number(r.pts) || 0,
-    }));
+    let lifetimeEarnedPoints: number;
+    let quizTotalCount: number;
+    let categoryBreakdown: { group: string; label: string; points: number; count: number }[];
+    let topActivities: { category: string; title: string; count: number; points: number }[];
+    let penaltyHistory: { id: string; title: string; reason: string; points: number; createdAt: string }[];
+
+    if (cachedAgg) {
+      lifetimeEarnedPoints = cachedAgg.lifetimeEarnedPoints;
+      quizTotalCount = cachedAgg.quizTotalCount;
+      categoryBreakdown = cachedAgg.categoryBreakdown;
+      topActivities = cachedAgg.topActivities;
+      penaltyHistory = cachedAgg.penaltyHistory;
+    } else {
+      // 全期間集計（累計獲得pt・クイズ累計・カテゴリ内訳を1クエリに統合 + 種目別上位 + 失効履歴）
+      const [allCatRes, topActRes, penaltyRes] = await Promise.all([
+        c.env.DB.prepare(
+          "SELECT category, COUNT(*) as total_cnt, COALESCE(SUM(earned_points), 0) as net_pts, SUM(CASE WHEN earned_points > 0 THEN 1 ELSE 0 END) as pos_cnt, COALESCE(SUM(CASE WHEN earned_points > 0 THEN earned_points ELSE 0 END), 0) as pos_pts FROM action_logs WHERE user_id = ? AND status = 'approved' GROUP BY category"
+        ).bind(userId).all<{ category: string; total_cnt: number; net_pts: number; pos_cnt: number; pos_pts: number }>(),
+        c.env.DB.prepare(
+          "SELECT category, title_or_menu, COUNT(*) as cnt, COALESCE(SUM(earned_points), 0) as pts FROM action_logs WHERE user_id = ? AND status = 'approved' AND earned_points > 0 AND category IN ('training', 'housework', 'input_book', 'input_manga', 'input_movie', 'input_drama', 'eat_rice', 'eat_meat') GROUP BY category, title_or_menu ORDER BY cnt DESC LIMIT 30"
+        ).bind(userId).all<{ category: string; title_or_menu: string; cnt: number; pts: number }>(),
+        c.env.DB.prepare(
+          "SELECT id, title_or_menu, review_text, earned_points, created_at FROM action_logs WHERE user_id = ? AND category = 'parent_adjustment' AND earned_points < 0 AND (title_or_menu LIKE '%失効%' OR review_text LIKE '%失効%') ORDER BY created_at DESC LIMIT 20"
+        ).bind(userId).all<{ id: string; title_or_menu: string; review_text: string | null; earned_points: number; created_at: string }>(),
+      ]);
+
+      const catRows = allCatRes.results || [];
+      lifetimeEarnedPoints = catRows.reduce((sum, r) => sum + (Number(r.net_pts) || 0), 0);
+      quizTotalCount = Number(catRows.find((r) => r.category === 'quiz')?.total_cnt) || 0;
+
+      type GroupKey = 'quiz' | 'training' | 'housework' | 'input' | 'meal' | 'bonus';
+      const GROUP_META: Record<GroupKey, string> = {
+        quiz: 'クイズ・勉強',
+        training: '運動',
+        housework: '家事',
+        input: 'インプット',
+        meal: '食事',
+        bonus: 'ボーナス等',
+      };
+      const toGroup = (cat: string): GroupKey => {
+        if (cat === 'quiz' || cat === 'study') return 'quiz';
+        if (cat === 'training') return 'training';
+        if (cat === 'housework') return 'housework';
+        if (cat.startsWith('input_')) return 'input';
+        if (cat.startsWith('eat_')) return 'meal';
+        return 'bonus';
+      };
+      const groupAcc = new Map<GroupKey, { points: number; count: number }>();
+      for (const row of catRows) {
+        if ((Number(row.pos_cnt) || 0) <= 0) continue;
+        const g = toGroup(row.category);
+        const cur = groupAcc.get(g) || { points: 0, count: 0 };
+        cur.points += Number(row.pos_pts) || 0;
+        cur.count += Number(row.pos_cnt) || 0;
+        groupAcc.set(g, cur);
+      }
+      categoryBreakdown = Array.from(groupAcc.entries())
+        .map(([group, val]) => ({ group, label: GROUP_META[group], points: val.points, count: val.count }))
+        .filter((item) => item.points > 0)
+        .sort((a, b) => b.points - a.points);
+
+      topActivities = (topActRes.results || []).map((r) => ({
+        category: r.category,
+        title: r.title_or_menu,
+        count: Number(r.cnt) || 0,
+        points: Number(r.pts) || 0,
+      }));
+
+      penaltyHistory = (penaltyRes.results || []).map((r) => ({
+        id: r.id,
+        title: r.title_or_menu,
+        reason: r.review_text || '',
+        points: Number(r.earned_points) || 0,
+        createdAt: r.created_at,
+      }));
+
+      try {
+        const cachePayload: SummaryAggCache = {
+          v: 1,
+          latestLogKey,
+          lifetimeEarnedPoints,
+          quizTotalCount,
+          categoryBreakdown,
+          topActivities,
+          penaltyHistory,
+        };
+        await c.env.DB.prepare(
+          'INSERT INTO app_settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
+        ).bind(aggCacheKey, JSON.stringify(cachePayload)).run();
+      } catch (err) {
+        console.error('[USER_SUMMARY] failed to write agg cache', err);
+      }
+    }
+
+    // 交換に使った分は wish_items から別集計せず差分で出す。そうすれば
+    // 「累計 - 使用 = 所持」が画面上で必ず成立し、2 系統の集計がズレる余地がない。
+    const spentPoints = Math.max(0, lifetimeEarnedPoints - currentPoints);
 
     const claimedWishes = (claimedWishRes.results || []).map((r) => ({
       id: r.id,
@@ -827,22 +887,14 @@ app.get('/api/users/:id/summary', async (c) => {
       approvedAt: r.approved_at,
     }));
 
-    const penaltyHistory = (penaltyRes.results || []).map((r) => ({
-      id: r.id,
-      title: r.title_or_menu,
-      reason: r.review_text || '',
-      points: Number(r.earned_points) || 0,
-      createdAt: r.created_at,
-    }));
-
     return c.json({
       success: true,
       summary: {
         totalPoints: currentPoints,
         lifetimeEarnedPoints,
         spentPoints,
-        todayEarnedPoints: todayResult?.total || 0,
-        quizTotalCount: quizResult?.total || 0,
+        todayEarnedPoints,
+        quizTotalCount,
         todayCategories,
         inactiveDays,
         penaltyWarning: nextPenaltyDays !== null ? {
@@ -959,6 +1011,7 @@ app.delete('/api/users/:id', async (c) => {
     await c.env.DB.prepare('DELETE FROM action_logs WHERE user_id = ?').bind(id).run();
     await c.env.DB.prepare('DELETE FROM wish_items WHERE user_id = ?').bind(id).run();
     await c.env.DB.prepare('DELETE FROM user_goals WHERE user_id = ?').bind(id).run();
+    await c.env.DB.prepare('DELETE FROM app_settings WHERE key = ?').bind(`user_summary_agg_${id}`).run();
 
     return c.json({ success: true, id });
   } catch (err: any) {
@@ -2093,6 +2146,7 @@ app.delete('/api/action-logs/:id', async (c) => {
     }
 
     await c.env.DB.prepare('DELETE FROM action_logs WHERE id = ?').bind(id).run();
+    await c.env.DB.prepare('DELETE FROM app_settings WHERE key = ?').bind(`user_summary_agg_${log.user_id}`).run();
 
     return c.json({ success: true });
   } catch (err: any) {
