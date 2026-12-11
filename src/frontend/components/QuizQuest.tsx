@@ -531,20 +531,20 @@ export const QuizQuest: React.FC<QuizQuestProps> = ({ currentUser, onPointsUpdat
 
               {/* Explanation Box */}
               {currentQuiz.explanation && (
-                <div className="p-4 rounded-2xl bg-sky-50 border border-sky-300 text-xs sm:text-sm text-slate-800 leading-relaxed">
+                <div className="p-4 rounded-2xl bg-sky-50 border border-sky-300 text-xs sm:text-sm text-slate-800 leading-relaxed break-words">
                   <span className="font-black text-sky-800 mr-1.5">💡 解説:</span>
                   {currentQuiz.explanation}
                 </div>
               )}
 
-              {/* Fixed Bottom Bar for Mobile (Always visible without scrolling!) */}
-              <div className="fixed bottom-3 left-3 right-3 z-40 max-w-xl mx-auto sm:hidden animate-in slide-in-from-bottom duration-200">
+              {/* Next Question Button for Mobile (in-flow below explanation so it never overlaps) */}
+              <div className="pt-1 sm:hidden">
                 <button
                   onClick={handleNext}
-                  className="w-full py-3.5 px-5 rounded-2xl bg-gradient-to-r from-cyber-neonCyan to-cyan-400 text-slate-950 font-black text-sm shadow-2xl flex items-center justify-center gap-2 border border-cyan-200/50 shadow-glow-cyan active:scale-98"
+                  className="w-full min-h-[48px] py-3.5 px-5 rounded-2xl bg-gradient-to-r from-cyber-neonCyan to-cyan-400 text-slate-950 font-black text-sm shadow-lg flex items-center justify-center gap-2 border border-sky-700/20 shadow-glow-cyan active:scale-98"
                 >
-                  <span>{isCorrect ? '⭕️ 正解！次の問題へ ➔' : '❌ 次の問題へ ➔'}</span>
-                  <ChevronRight className="w-5 h-5" />
+                  <span>{isFoulAnswer ? '⚠️ 次の問題へ ➔' : isCorrect ? '⭕️ 正解！次の問題へ ➔' : '❌ 次の問題へ ➔'}</span>
+                  <ChevronRight className="w-5 h-5" aria-hidden="true" />
                 </button>
               </div>
             </>
