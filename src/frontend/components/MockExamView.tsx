@@ -164,7 +164,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({ currentUser, onPoint
     return (
       <div className="space-y-4">
         {errorMsg && (
-          <div className="p-3 rounded-xl bg-red-950/80 border border-red-500/40 text-red-300 text-xs flex items-center gap-2">
+          <div className="p-3 rounded-xl bg-rose-50 border border-rose-400 text-rose-800 text-xs flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{errorMsg}</span>
           </div>
@@ -260,26 +260,26 @@ export const MockExamView: React.FC<MockExamViewProps> = ({ currentUser, onPoint
 
     return (
       <div className="space-y-4">
-        <div className={`glass-card p-6 rounded-3xl border text-center space-y-3 ${result.passed ? 'border-emerald-500/50 bg-emerald-950/20' : 'border-rose-500/50 bg-rose-950/20'}`}>
+        <div className={`glass-card p-6 rounded-3xl border text-center space-y-3 ${result.passed ? 'border-emerald-500 bg-emerald-50' : 'border-rose-500 bg-rose-50'}`}>
           <div className="flex justify-center">
-            {result.passed ? <Award className="w-12 h-12 text-emerald-400" /> : <XCircle className="w-12 h-12 text-rose-400" />}
+            {result.passed ? <Award className="w-12 h-12 text-emerald-700" /> : <XCircle className="w-12 h-12 text-rose-700" />}
           </div>
-          <div className={`text-2xl font-black ${result.passed ? 'text-emerald-400' : 'text-rose-400'}`}>
+          <div className={`text-2xl font-black ${result.passed ? 'text-emerald-700' : 'text-rose-700'}`}>
             {result.passed ? '🎉 合格ライン突破！' : `😢 不合格（合格ライン ${passScore}点）`}
           </div>
-          <div className="text-4xl font-black text-white font-mono">
-            {result.score} <span className="text-lg text-slate-400">/ 100点</span>
+          <div className="text-4xl font-black text-slate-900 font-mono">
+            {result.score} <span className="text-lg text-slate-600">/ 100点</span>
           </div>
-          <div className="text-xs text-slate-300">
+          <div className="text-xs text-slate-700">
             正答数: {result.correctCount} / {result.totalCount}問 ・ 獲得ポイント: +{result.pointsEarned} pt
           </div>
           {result.pointsEarned === 0 && (
-            <div className="text-[11px] text-amber-300">
+            <div className="text-[11px] text-amber-800 font-medium">
               ※ 未回答の問題が残っているため、ポイントは付与されませんでした（全問回答で完了ポイント獲得）
             </div>
           )}
           <div className="flex gap-2 justify-center pt-2">
-            <button onClick={() => setPhase('select')} className="px-5 py-2.5 rounded-xl bg-slate-800 text-white font-bold text-xs">
+            <button onClick={() => setPhase('select')} className="px-5 py-2.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-xs">
               模試選択に戻る
             </button>
             <button onClick={() => startExam(examType)} className="px-5 py-2.5 rounded-xl bg-cyber-neonCyan text-slate-950 font-black text-xs flex items-center gap-1">
@@ -290,16 +290,16 @@ export const MockExamView: React.FC<MockExamViewProps> = ({ currentUser, onPoint
 
         {wrongItems.length > 0 && (
           <div className="glass-card p-5 rounded-3xl border border-slate-800 space-y-3">
-            <h4 className="font-black text-sm text-rose-300">間違えた・未回答の問題 ({wrongItems.length}問) 振り返り</h4>
+            <h4 className="font-black text-sm text-rose-700">間違えた・未回答の問題 ({wrongItems.length}問) 振り返り</h4>
             <div className="space-y-3 max-h-96 overflow-y-auto pr-1">
               {wrongItems.map(({ q, idx, selected }) => (
-                <div key={q.id} className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2 text-xs">
-                  <div className="font-bold text-white">Q{idx + 1}. {q.question_text}</div>
+                <div key={q.id} className="p-3.5 rounded-2xl bg-slate-50 border border-slate-300 space-y-2 text-xs">
+                  <div className="font-bold text-slate-900">Q{idx + 1}. {q.question_text}</div>
                   {q.image_key && <TrafficSignSvg imageKey={q.image_key} />}
-                  <div className="text-slate-400">
-                    あなたの回答: {selected !== null ? q.options[selected] : '未回答'} / <span className="text-emerald-400 font-bold">正解: {q.options[q.correct_index]}</span>
+                  <div className="text-slate-700">
+                    あなたの回答: {selected !== null ? q.options[selected] : '未回答'} / <span className="text-emerald-700 font-bold">正解: {q.options[q.correct_index]}</span>
                   </div>
-                  {q.explanation && <div className="p-2.5 rounded-xl bg-slate-950 text-cyan-200 border border-cyan-900/40">💡 {q.explanation}</div>}
+                  {q.explanation && <div className="p-2.5 rounded-xl bg-sky-50 text-slate-800 border border-sky-300">💡 {q.explanation}</div>}
                 </div>
               ))}
             </div>
@@ -315,7 +315,7 @@ export const MockExamView: React.FC<MockExamViewProps> = ({ currentUser, onPoint
   return (
     <div className="space-y-4">
       {errorMsg && (
-        <div className="p-3 rounded-xl bg-red-950/80 border border-red-500/40 text-red-300 text-xs">{errorMsg}</div>
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-400 text-rose-800 text-xs">{errorMsg}</div>
       )}
       <div className="glass-card p-3.5 rounded-2xl border border-slate-800 flex items-center justify-between text-xs">
         <div className="flex items-center gap-2 font-mono font-bold text-amber-400">

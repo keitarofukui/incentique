@@ -443,13 +443,16 @@ export const QuizQuest: React.FC<QuizQuestProps> = ({ currentUser, onPointsUpdat
               const isCorrectOpt = currentQuiz.correct_index === idx;
 
               let buttonStyle = 'bg-slate-900/80 hover:bg-slate-800/80 border-slate-700/80 text-slate-200';
+              let badgeStyle = 'bg-slate-200 text-slate-800';
               if (isAnswered) {
                 if (isCorrectOpt) {
-                  buttonStyle = 'bg-emerald-500/20 border-emerald-400 text-emerald-300 font-bold shadow-lg shadow-emerald-500/20';
+                  buttonStyle = 'bg-emerald-50 border-2 border-emerald-600 text-emerald-900 font-bold shadow-sm';
+                  badgeStyle = 'bg-emerald-700 text-white keep-white';
                 } else if (isSelected && !isCorrectOpt) {
-                  buttonStyle = 'bg-red-500/20 border-red-500 text-red-300 font-bold';
+                  buttonStyle = 'bg-rose-50 border-2 border-rose-600 text-rose-900 font-bold';
+                  badgeStyle = 'bg-rose-700 text-white keep-white';
                 } else {
-                  buttonStyle = 'bg-slate-900/40 border-slate-800/60 opacity-40';
+                  buttonStyle = 'bg-slate-100 border-slate-300 text-slate-600 opacity-70';
                 }
               }
 
@@ -461,17 +464,17 @@ export const QuizQuest: React.FC<QuizQuestProps> = ({ currentUser, onPointsUpdat
                   className={`w-full p-3 rounded-xl border text-left flex items-center justify-between text-sm transition-all ${buttonStyle}`}
                 >
                   <div className="flex items-center gap-3">
-                    <span className="w-7 h-7 rounded-xl bg-slate-800 flex items-center justify-center font-mono font-bold text-xs shrink-0">
+                    <span className={`w-7 h-7 rounded-xl flex items-center justify-center font-mono font-bold text-xs shrink-0 ${badgeStyle}`}>
                       {['A', 'B', 'C', 'D'][idx]}
                     </span>
                     <span>{opt}</span>
                   </div>
 
                   {isAnswered && isCorrectOpt && (
-                    <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
+                    <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0" />
                   )}
                   {isAnswered && isSelected && !isCorrectOpt && (
-                    <XCircle className="w-5 h-5 text-red-400 shrink-0" />
+                    <XCircle className="w-5 h-5 text-rose-700 shrink-0" />
                   )}
                 </button>
               );
@@ -482,36 +485,36 @@ export const QuizQuest: React.FC<QuizQuestProps> = ({ currentUser, onPointsUpdat
           {isAnswered && (
             <>
               {/* Inline Feedback */}
-              <div className={`p-4 rounded-2xl border flex items-center justify-between ${
+              <div className={`p-4 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
                 isFoulAnswer
-                  ? 'bg-amber-950/80 border-amber-500/40 text-amber-300'
+                  ? 'bg-amber-50 border-2 border-amber-500 text-amber-950'
                   : isCorrect
-                  ? 'bg-emerald-950/80 border-emerald-500/40 text-emerald-300'
-                  : 'bg-red-950/80 border-red-500/40 text-red-300'
+                  ? 'bg-emerald-50 border-2 border-emerald-500 text-emerald-950'
+                  : 'bg-rose-50 border-2 border-rose-500 text-rose-950'
               }`}>
                 <div className="flex items-center gap-3">
                   {isFoulAnswer ? (
                     <>
-                      <XCircle className="w-7 h-7 text-amber-400 shrink-0" />
+                      <XCircle className="w-7 h-7 text-amber-700 shrink-0" />
                       <div>
-                        <div className="font-extrabold text-base text-amber-400">⚠️ 反則判定！ (ポイント +0 pt)</div>
-                        <div className="text-xs text-amber-200">{foulMessage}</div>
+                        <div className="font-extrabold text-base text-amber-900">⚠️ 反則判定！ (ポイント +0 pt)</div>
+                        <div className="text-xs text-amber-950 font-medium">{foulMessage}</div>
                       </div>
                     </>
                   ) : isCorrect ? (
                     <>
-                      <Award className="w-7 h-7 text-emerald-400 animate-bounce shrink-0" />
+                      <Award className="w-7 h-7 text-emerald-700 animate-bounce shrink-0" />
                       <div>
-                        <div className="font-extrabold text-base text-emerald-400">正解！ +1 pt GET！</div>
-                        <div className="text-xs text-emerald-300">ナイス回答！この調子でどんどん解こう！</div>
+                        <div className="font-extrabold text-base text-emerald-800">正解！ +1 pt GET！</div>
+                        <div className="text-xs text-emerald-900 font-medium">ナイス回答！この調子でどんどん解こう！</div>
                       </div>
                     </>
                   ) : (
                     <>
-                      <XCircle className="w-7 h-7 text-red-400 shrink-0" />
+                      <XCircle className="w-7 h-7 text-rose-700 shrink-0" />
                       <div>
-                        <div className="font-extrabold text-base text-red-400">残念！不正解</div>
-                        <div className="text-xs text-red-300">正解は [{['A', 'B', 'C', 'D'][currentQuiz.correct_index]}] {currentQuiz.options[currentQuiz.correct_index]} です。</div>
+                        <div className="font-extrabold text-base text-rose-800">残念！不正解</div>
+                        <div className="text-xs text-rose-950 font-bold">正解は [{['A', 'B', 'C', 'D'][currentQuiz.correct_index]}] {currentQuiz.options[currentQuiz.correct_index]} です。</div>
                       </div>
                     </>
                   )}
@@ -519,7 +522,7 @@ export const QuizQuest: React.FC<QuizQuestProps> = ({ currentUser, onPointsUpdat
 
                 <button
                   onClick={handleNext}
-                  className="hidden sm:flex px-5 py-2.5 rounded-xl bg-cyber-neonCyan text-slate-950 font-black text-xs hover:bg-cyan-300 transition-all items-center gap-1 shadow-glow-cyan shrink-0"
+                  className="hidden sm:flex px-5 py-2.5 rounded-xl bg-cyber-neonCyan text-slate-950 font-black text-xs hover:bg-sky-800 transition-all items-center gap-1 shadow-glow-cyan shrink-0"
                 >
                   <span>次のランダム問題へ</span>
                   <ChevronRight className="w-4 h-4" />
@@ -528,8 +531,8 @@ export const QuizQuest: React.FC<QuizQuestProps> = ({ currentUser, onPointsUpdat
 
               {/* Explanation Box */}
               {currentQuiz.explanation && (
-                <div className="p-4 rounded-2xl bg-slate-950/90 border border-cyan-500/30 text-xs sm:text-sm text-cyan-100 leading-relaxed">
-                  <span className="font-black text-cyber-neonCyan mr-1.5">💡 解説:</span>
+                <div className="p-4 rounded-2xl bg-sky-50 border border-sky-300 text-xs sm:text-sm text-slate-800 leading-relaxed">
+                  <span className="font-black text-sky-800 mr-1.5">💡 解説:</span>
                   {currentQuiz.explanation}
                 </div>
               )}
