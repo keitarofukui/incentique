@@ -140,14 +140,23 @@ html.winter-light img + .absolute.inset-0 { background: linear-gradient(to top, 
 html.winter-light .absolute.inset-0.bg-slate-950\/40 { background-color: rgba(15, 23, 42, 0.45); color: #ffffff; }
 
 /* Dark gradient stops -> crisp winter light gradients */
-html.winter-light .from-slate-950, html.winter-light .from-slate-950\/90, html.winter-light .from-slate-900, html.winter-light .from-slate-900\/90,
-html.winter-light .from-indigo-950, html.winter-light .from-indigo-900, html.winter-light .from-sky-950\/90 { --tw-gradient-from: #F8FAFC var(--tw-gradient-from-position); }
-html.winter-light .from-amber-950\/70 { --tw-gradient-from: #FFFBEB var(--tw-gradient-from-position); }
-html.winter-light .from-emerald-950\/90 { --tw-gradient-from: #ECFDF5 var(--tw-gradient-from-position); }
-html.winter-light .from-rose-950\/90 { --tw-gradient-from: #FFF1F2 var(--tw-gradient-from-position); }
-html.winter-light .via-slate-900, html.winter-light .via-slate-900\/90, html.winter-light .via-purple-900, html.winter-light .via-indigo-950\/80 { --tw-gradient-via: #FFFFFF var(--tw-gradient-via-position); }
-html.winter-light .to-slate-950, html.winter-light .to-slate-900, html.winter-light .to-indigo-950\/60, html.winter-light .to-cyan-950\/90, html.winter-light .to-amber-950\/90, html.winter-light .to-rose-950\/60, html.winter-light .to-teal-950\/80 { --tw-gradient-to: #F0F9FF var(--tw-gradient-to-position); }
-html.winter-light .via-fuchsia-300 { --tw-gradient-via: #A21CAF var(--tw-gradient-via-position); }
+html.winter-light .from-slate-950, html.winter-light .from-slate-950\/90, html.winter-light .from-slate-900, html.winter-light .from-slate-900\/95, html.winter-light .from-slate-900\/90,
+html.winter-light .from-sky-950\/90, html.winter-light .from-cyan-950\/40 { --tw-gradient-from: #F0F9FF var(--tw-gradient-from-position); }
+html.winter-light .from-indigo-950, html.winter-light .from-indigo-950\/50, html.winter-light .from-indigo-900, html.winter-light .from-indigo-900\/40,
+html.winter-light .from-purple-950, html.winter-light .from-purple-950\/40, html.winter-light .from-fuchsia-900\/30 { --tw-gradient-from: #EEF2FF var(--tw-gradient-from-position); }
+html.winter-light .from-amber-950, html.winter-light .from-amber-950\/80, html.winter-light .from-amber-950\/70, html.winter-light .from-amber-950\/30, html.winter-light .from-amber-950\/20, html.winter-light .from-amber-900\/40 { --tw-gradient-from: #FFFBEB var(--tw-gradient-from-position); }
+html.winter-light .from-emerald-950, html.winter-light .from-emerald-950\/90, html.winter-light .from-emerald-950\/60 { --tw-gradient-from: #ECFDF5 var(--tw-gradient-from-position); }
+html.winter-light .from-rose-950\/90, html.winter-light .from-rose-950\/30, html.winter-light .from-rose-900\/40 { --tw-gradient-from: #FFF1F2 var(--tw-gradient-from-position); }
+html.winter-light .via-slate-900, html.winter-light .via-slate-900\/90, html.winter-light .via-slate-900\/80, html.winter-light .via-indigo-950\/80 { --tw-gradient-stops: var(--tw-gradient-from), #FFFFFF var(--tw-gradient-via-position), var(--tw-gradient-to); }
+html.winter-light .via-purple-900, html.winter-light .via-purple-900\/20 { --tw-gradient-stops: var(--tw-gradient-from), #F5F3FF var(--tw-gradient-via-position), var(--tw-gradient-to); }
+html.winter-light .via-teal-950\/80 { --tw-gradient-stops: var(--tw-gradient-from), #F0FDFA var(--tw-gradient-via-position), var(--tw-gradient-to); }
+html.winter-light .via-amber-950\/20 { --tw-gradient-stops: var(--tw-gradient-from), #FFFBEB var(--tw-gradient-via-position), var(--tw-gradient-to); }
+html.winter-light .to-slate-950, html.winter-light .to-slate-950\/95, html.winter-light .to-slate-900, html.winter-light .to-cyan-950\/90, html.winter-light .to-teal-950\/80 { --tw-gradient-to: #F0F9FF var(--tw-gradient-to-position); }
+html.winter-light .to-indigo-950\/60, html.winter-light .to-indigo-950\/50, html.winter-light .to-indigo-950\/40, html.winter-light .to-indigo-950\/20, html.winter-light .to-purple-950 { --tw-gradient-to: #EEF2FF var(--tw-gradient-to-position); }
+html.winter-light .to-emerald-950\/60 { --tw-gradient-to: #ECFDF5 var(--tw-gradient-to-position); }
+html.winter-light .to-amber-950\/90 { --tw-gradient-to: #FFFBEB var(--tw-gradient-to-position); }
+html.winter-light .to-rose-950\/60 { --tw-gradient-to: #FFF1F2 var(--tw-gradient-to-position); }
+html.winter-light .via-fuchsia-300 { --tw-gradient-stops: var(--tw-gradient-from), #A21CAF var(--tw-gradient-via-position), var(--tw-gradient-to); }
 
 /* Borders, dividers, rings */
 html.winter-light .border-slate-800, html.winter-light .border-slate-800\/90, html.winter-light .border-slate-800\/80,
@@ -161,7 +170,7 @@ html.winter-light .text-slate-300 { color: #334155; }
 html.winter-light .text-slate-400, html.winter-light .text-slate-500 { color: #475569; }
 html.winter-light .text-slate-600 { color: #334155; }
 
-html.winter-light .text-white:not(.keep-white):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-rose-500):not(.bg-rose-600):not(.bg-rose-700):not(.bg-red-500):not(.bg-red-600):not(.bg-red-700):not(.bg-purple-500):not(.bg-purple-600):not(.bg-indigo-500):not(.bg-indigo-600):not(.bg-blue-500):not(.bg-blue-600):not(.bg-sky-600):not(.bg-sky-700):not(.bg-cyan-500):not(.bg-cyan-600):not(.bg-cyan-700):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-emerald-700):not(.bg-amber-500):not(.bg-amber-600):not(.bg-amber-700):not(.bg-orange-500):not(.bg-pink-500):not(.bg-teal-500):not(.bg-slate-800):not(.bg-cyber-neonCyan) {
+html.winter-light .text-white:not(.keep-white):not(.bg-gradient-to-r):not(.bg-gradient-to-br):not(.bg-rose-500):not(.bg-rose-600):not(.bg-rose-700):not(.bg-red-500):not(.bg-red-600):not(.bg-red-700):not(.bg-purple-500):not(.bg-purple-600):not(.bg-indigo-500):not(.bg-indigo-600):not(.bg-blue-500):not(.bg-blue-600):not(.bg-sky-600):not(.bg-sky-700):not(.bg-cyan-500):not(.bg-cyan-600):not(.bg-cyan-700):not(.bg-emerald-500):not(.bg-emerald-600):not(.bg-emerald-700):not(.bg-amber-500):not(.bg-amber-600):not(.bg-amber-700):not(.bg-orange-500):not(.bg-pink-500):not(.bg-teal-500):not(.bg-slate-700):not(.bg-cyber-neonCyan) {
   color: #0F172A;
 }
 html.winter-light .keep-white, html.winter-light .keep-white * { color: #FFFFFF; }

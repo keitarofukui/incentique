@@ -256,13 +256,13 @@ export const QuizQuest: React.FC<QuizQuestProps> = ({ currentUser, onPointsUpdat
 
       {/* Header Banner & Total Questions Count Badge */}
       <div className="space-y-2.5">
-        <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-cyan-950/40 via-slate-900 to-indigo-950/40 px-3.5 py-2.5 rounded-2xl border border-cyan-500/30">
-          <h2 className="text-base sm:text-lg font-black text-white flex items-center gap-1.5">
-            <Brain className="w-5 h-5 text-cyber-neonCyan shrink-0" />
+        <div className="flex items-center justify-between gap-2 bg-gradient-to-r from-sky-50 via-white to-indigo-50 px-3.5 py-2.5 rounded-2xl border border-sky-200 shadow-sm">
+          <h2 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-1.5">
+            <Brain className="w-5 h-5 text-sky-700 shrink-0" />
             <span>チャレンジクイズ (1正解=1pt)</span>
           </h2>
-          <div className="flex items-center gap-1.5 bg-cyan-500/10 px-2.5 py-1 rounded-xl border border-cyan-500/30 text-cyan-300 shrink-0 text-xs font-black font-mono">
-            全 <span className="text-cyber-neonCyan">{totalCount}</span> 問
+          <div className="flex items-center gap-1.5 bg-sky-100 px-2.5 py-1 rounded-xl border border-sky-300 text-sky-900 shrink-0 text-xs font-black font-mono">
+            全 <span className="text-sky-700">{totalCount}</span> 問
           </div>
         </div>
 

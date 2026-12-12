@@ -172,7 +172,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => setActiveTab('dashboard')}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
                 activeTab === 'dashboard'
-                  ? 'bg-slate-800 text-white keep-white border border-slate-900 shadow-sm font-black'
+                  ? 'bg-slate-700 text-white keep-white border-2 border-slate-900 shadow-sm font-black'
                   : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200/70'
               }`}
             >
@@ -260,7 +260,7 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => setActiveTab('action-logs')}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap shrink-0 ${
                 activeTab === 'action-logs'
-                  ? 'bg-slate-800 text-white keep-white border border-slate-900 font-black'
+                  ? 'bg-slate-700 text-white keep-white border-2 border-slate-900 shadow-sm font-black'
                   : 'text-slate-700 hover:text-slate-900 hover:bg-slate-200/70'
               }`}
             >
