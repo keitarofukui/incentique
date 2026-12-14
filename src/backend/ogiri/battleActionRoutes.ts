@@ -305,7 +305,7 @@ export function registerBattleActionRoutes(
     }
   });
 
-  /** 6. 対決回答提出（裏側でAI採点・88+二段審査まで済ませ battle_hidden で保存） */
+  /** 6. 対決回答提出（裏側でAI採点・80+二段審査まで済ませ battle_hidden で保存） */
   router.post(`${API_ROUTES.OGIRI_BATTLES}/:id/submit`, async (c) => {
     try {
       const limited = await checkRateLimit(c, 'ogiri-battle-submit', 20);

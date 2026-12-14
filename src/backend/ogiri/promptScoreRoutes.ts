@@ -123,7 +123,7 @@ export function registerPromptAndScoreRoutes(
   });
 
   /**
-   * 2. 一次採点（gemini-3.8-flash）。88点以上は二段審査待ちで仮保存する。
+   * 2. 一次採点（gemini-3.5-flash-lite）。80点以上は二段審査（gemini-3.8-flash）待ちで仮保存する。
    */
   router.post(API_ROUTES.OGIRI_SCORE, async (c) => {
     try {

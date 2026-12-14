@@ -19,7 +19,7 @@ export function registerSecondReviewRoutes(
   const { checkRateLimit, getLogicalDate, updateStreaks } = deps;
 
   /**
-   * 3. 二段審査（88点以上のみ gemini-3.1-pro-preview で再採点し最終確定する）
+   * 3. 二段審査（80点以上のみ gemini-3.8-flash (LOW) で再採点し最終確定する）
    */
   router.post(`${API_ROUTES.OGIRI_ANSWERS}/:id/second-review`, async (c) => {
     try {
@@ -74,6 +74,7 @@ export function registerSecondReviewRoutes(
           modeType: requestedModeType,
         }),
         temperature: OGIRI_INFERENCE_CONFIG.SECOND_REVIEW_TEMPERATURE,
+        thinkingLevel: OGIRI_INFERENCE_CONFIG.SECOND_REVIEW_THINKING_LEVEL,
       });
 
       const normalized = parseAndNormalizeScore(data, requestedModeType);

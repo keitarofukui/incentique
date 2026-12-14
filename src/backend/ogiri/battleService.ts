@@ -42,7 +42,7 @@ export function assignDeterministicLabels<T extends { id: string }>(
 }
 
 /**
- * 家族対決の提出回答を裏側で採点する（88点以上は二段審査も完了させて保存する）。
+ * 家族対決の提出回答を裏側で採点する（80点以上は二段審査も完了させて保存する）。
  * 開票までポイント付与・結果公開は行わない。
  */
 export async function scoreBattleAnswer(params: {
@@ -83,6 +83,7 @@ export async function scoreBattleAnswer(params: {
       systemInstruction,
       userText,
       temperature: OGIRI_INFERENCE_CONFIG.SECOND_REVIEW_TEMPERATURE,
+      thinkingLevel: OGIRI_INFERENCE_CONFIG.SECOND_REVIEW_THINKING_LEVEL,
     });
     const secondNorm = parseAndNormalizeScore(secondRes.data, params.modeType);
     return {

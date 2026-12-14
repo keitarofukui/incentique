@@ -1,9 +1,9 @@
 # テスト & QA検証レポート: 大喜利追加に伴うシステム全体の整合性修正
 
 - 作成日時: 2026-12-14 19:25
-- 更新日時: 2026-12-15 06:30（大喜利AIコスト削減：gemini-3.5-flash-lite切替・思考OFF・ヒント後出し・重複前判定）
+- 更新日時: 2026-12-15 06:43（80点以上最終監査を gemini-3.8-flash LOW へ切替）
 - 対象リポジトリ/ブランチ: game / main
-- 対象コミット: cb06a3f（＋大喜利AIコスト削減実装一式）
+- 対象コミット: 07bdbc8（＋80点以上最終監査モデル切替）
 - トピック: ogiri-system-consistency
 - 上流 Artifact: docs/test-report-ogiri-battle.md（対象コミット: d06ef02）
 - トラック: ミドル
@@ -17,6 +17,7 @@
 - **改訂履歴**: 2026-12-14 20:13 全員同期「開票・集計中（`revealing`）」アニメ表示・同時 `advance` 原子ロック・1.5〜2秒ポーリング・未提出メンバー確認・`UpdateAvailableBanner` 60秒定期更新チェックの検証を追記（`[EV-9]`）。
 - **改訂履歴**: 2026-12-14 20:17 大喜利89点以下 1日最大200pt上限設定（`OGIRI_RULES.DAILY_UNDER_90_CAP = 200`、90点以上ジャックポットは上限外）および結果カード通常枠表示・各案内文UI更新の検証を追記（`[EV-10]`）。
 - **改訂履歴**: 2026-12-15 06:30 大喜利AIコスト削減（`SCORE_PRIMARY` を `gemini-3.5-flash-lite` へ変更・`PRIMARY_THINKING_LEVEL` 無効化・プロンプト圧縮＆ヒント完成文オンデマンド生成・重複回答のAI採点前ブロック）の10回答キャリブレーション・本番E2E検証を追記（`[EV-11]`）。
+- **改訂履歴**: 2026-12-15 06:43 80点以上の最終監査モデルを `gemini-3.1-pro-preview` から `gemini-3.8-flash`（`thinkingLevel: 'LOW'`・閾値80点）へ切替・本番API E2E検証を追記（`[EV-12]`）。
 
 ## 2. 判定サマリー
 | AC | 受け入れ基準 | 判定 | 根拠 |
@@ -183,3 +184,18 @@ HEAD check -> HTTP_HOME:200
 LIVE_API_E2E -> SCORE1:200 (model=gemini-3.5-flash-lite, brushupText=null, pts=3) / SCORE_DUP_PRECHECK:400 / REVEAL_HINT:200 (len=27) / CLEANUP_TEMP_USER:200 (remote leftover=0)
 ```
 【実測】`[EV-11]` 10回答キャリブレーション（平均57.5点・推定単価約0.171円/回・応答1270ms）、重複回答のAI呼び出し前拒否（HTTP 400）、ヒント完成文オンデマンド生成（HTTP 200）、およびテストユーザー完全削除を確認した。
+
+## 14. 改訂追記：80点以上最終監査の gemini-3.8-flash (LOW) 切替（2026-12-15 06:43）
+### [EV-12] 鮮度確認・モデル単価比較・ビルド/デプロイ・二段審査API検証
+```text
+$ git diff d06ef02..HEAD --stat
+ 39 files changed, 1432 insertions(+), 340 deletions(-)
+$ npx tsc --noEmit -> 0 errors
+COST_COMPARE (pre-compression prompt 2202 in):
+- gemini-3.1-pro-preview: score=77, in=2202, out=350, think=1212 -> 3.588 yen/call
+- gemini-3.8-flash (LOW): score=80, in=2202, out=336, think=0 -> 0.451 yen/call (compressed prompt ~0.32 yen/call)
+$ npm run deploy -> Current Version ID: 187f2ff1-933e-41b4-9e0e-4965addc4c7a
+HEAD check -> HTTP_HOME:200
+SECOND_REVIEW_API_E2E -> SECOND_REVIEW_STATUS:200 (scoredModel=gemini-3.8-flash, primaryScore=82, finalScore=42) / CLEANUP_TEMP_USER:200 (remote leftover=0)
+```
+【実測】`[EV-12]` `gemini-3.8-flash`（`LOW`）が `gemini-3.1-pro-preview` 比で約 87% 低コストであること、および本番 `/second-review` が 80 点以上閾値で `gemini-3.8-flash` により正常確定しテストデータ残存 0 件であることを確認した。

@@ -5,7 +5,7 @@
 export const OGIRI_MODELS = {
   PROMPT: 'gemini-3.1-flash-lite',
   SCORE_PRIMARY: 'gemini-3.5-flash-lite',
-  SCORE_SECOND_REVIEW: 'gemini-3.1-pro-preview',
+  SCORE_SECOND_REVIEW: 'gemini-3.8-flash',
 } as const;
 
 export const OGIRI_INFERENCE_CONFIG = {
@@ -14,7 +14,8 @@ export const OGIRI_INFERENCE_CONFIG = {
   // 採点コスト削減のため thinking なし（既定）で運用。必要時のみ 'LOW' | 'MEDIUM' | 'HIGH' を指定
   PRIMARY_THINKING_LEVEL: undefined as 'LOW' | 'MEDIUM' | 'HIGH' | undefined,
   SECOND_REVIEW_TEMPERATURE: 0.2,
-  SECOND_REVIEW_THRESHOLD: 88,
+  SECOND_REVIEW_THINKING_LEVEL: 'LOW' as const,
+  SECOND_REVIEW_THRESHOLD: 80,
 } as const;
 
 export const OGIRI_RULES = {
