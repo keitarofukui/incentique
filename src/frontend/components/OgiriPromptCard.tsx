@@ -74,7 +74,7 @@ export const OgiriPromptCard: React.FC<OgiriPromptCardProps> = ({
         <div className="p-4 rounded-2xl bg-gradient-to-r from-amber-50 to-fuchsia-50 border-2 border-amber-400 text-center space-y-1.5">
           <div className="text-sm font-black text-amber-900 flex items-center justify-center gap-2">
             <Crown className="w-5 h-5 text-amber-700 animate-bounce" />
-            <span>88点超え！殿堂審査中（一次採点 {pendingSecondReview.primaryScore}点）</span>
+            <span>80点以上！上位AI最終審査中（一次採点 {pendingSecondReview.primaryScore}点）</span>
           </div>
           <p className="text-xs font-bold text-slate-700">
             上位AIが最終スコアを厳正に再審査しています...

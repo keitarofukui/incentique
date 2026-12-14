@@ -13,6 +13,7 @@ import { OgiriHallOfFame } from './OgiriHallOfFame';
 import { OgiriPromptCard } from './OgiriPromptCard';
 import { OgiriPromptControls } from './OgiriPromptControls';
 import { OgiriResultCard } from './OgiriResultCard';
+import { OgiriScoringGuide } from './OgiriScoringGuide';
 import {
   publishOgiriHallOfFame,
   requestOgiriPrompt,
@@ -20,7 +21,7 @@ import {
   submitOgiriScore,
   submitOgiriSecondReview,
 } from './ogiriApi';
-import { AlertCircle, RefreshCw } from 'lucide-react';
+import { AlertCircle, BookOpen, RefreshCw } from 'lucide-react';
 
 interface OgiriQuestProps {
   currentUser: User;
@@ -38,6 +39,7 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
   const [selectedModeType, setSelectedModeType] = useState<OgiriTechniqueId | 'random'>('random');
   const [selectedGenre, setSelectedGenre] = useState<OgiriGenreId>('random');
   const [showTechniqueGuide, setShowTechniqueGuide] = useState<boolean>(false);
+  const [showScoringGuide, setShowScoringGuide] = useState<boolean>(false);
 
   const [currentPrompt, setCurrentPrompt] = useState<OgiriPromptRecord | null>(null);
   const [answerText, setAnswerText] = useState<string>('');
@@ -223,11 +225,20 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
     <div className="space-y-5 animate-fade-in">
       <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="space-y-0.5">
-          <h2 className="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2">
+          <h2 className="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2 flex-wrap">
             <span>🎭 大喜利道場</span>
             <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-800 border border-fuchsia-200">
               AI採点 Ver.2.0
             </span>
+            <button
+              type="button"
+              onClick={() => setShowScoringGuide((v) => !v)}
+              aria-expanded={showScoringGuide}
+              className="text-[11px] font-black px-2.5 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 flex items-center gap-1 transition-colors"
+            >
+              <BookOpen className="w-3.5 h-3.5" />
+              <span>{showScoringGuide ? '採点基準を閉じる' : '採点基準・高得点のコツ'}</span>
+            </button>
           </h2>
           <p className="text-xs text-slate-600">
             正解のない発想を鍛えよう！80点以上でボーナス、90点以上で殿堂入り＆50〜100pt！
@@ -270,6 +281,10 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
           </button>
         </div>
       </div>
+
+      {showScoringGuide && (
+        <OgiriScoringGuide onClose={() => setShowScoringGuide(false)} />
+      )}
 
       {subTab === 'hall_of_fame' ? (
         <OgiriHallOfFame currentUser={currentUser} refreshTrigger={hofRefreshTrigger} />
