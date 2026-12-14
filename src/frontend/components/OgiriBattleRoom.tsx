@@ -1,0 +1,374 @@
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import confetti from 'canvas-confetti';
+import { OgiriBattleDetail } from '../../shared/ogiriBattleTypes';
+import { OGIRI_GENRES, OGIRI_TECHNIQUES } from '../../shared/ogiriTypes';
+import { User } from '../types';
+import {
+  advanceOgiriBattle,
+  createOgiriBattle,
+  fetchOgiriBattleDetail,
+  joinOgiriBattle,
+  leaveOgiriBattle,
+  submitOgiriBattleAnswer,
+  toggleOgiriBattleReaction,
+} from './ogiriBattleApi';
+import { OgiriBattleOpenPanel, OgiriBattleVotingPanel } from './OgiriBattlePlayPanels';
+import { OgiriBattleResults } from './OgiriBattleResults';
+import {
+  AlertCircle,
+  ArrowLeft,
+  LogOut,
+  RefreshCw,
+  UserPlus,
+} from 'lucide-react';
+
+interface OgiriBattleRoomProps {
+  battleId: string;
+  currentUser: User;
+  onBack: () => void;
+  onSelectBattle: (battleId: string) => void;
+  onBattleRevealed: () => void;
+  onOpenHallOfFame: () => void;
+}
+
+const TECHNIQUE_MAP = new Map(OGIRI_TECHNIQUES.map((t) => [t.id, t]));
+
+export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
+  battleId,
+  currentUser,
+  onBack,
+  onSelectBattle,
+  onBattleRevealed,
+  onOpenHallOfFame,
+}) => {
+  const [detail, setDetail] = useState<OgiriBattleDetail | null>(null);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [answerText, setAnswerText] = useState<string>('');
+  const [submitting, setSubmitting] = useState<boolean>(false);
+  const [advancing, setAdvancing] = useState<boolean>(false);
+  const [joining, setJoining] = useState<boolean>(false);
+  const [reactingId, setReactingId] = useState<string | null>(null);
+  const [creatingNext, setCreatingNext] = useState<boolean>(false);
+  const [errorMsg, setErrorMsg] = useState<string>('');
+
+  const prevStatusRef = useRef<string | null>(null);
+
+  const fireRevealEffects = useCallback((next: OgiriBattleDetail) => {
+    onBattleRevealed();
+    const mine = next.revealedEntries.find((e) => e.isMine);
+    if (mine && (mine.scoreTotal >= 90 || next.topScoreAnswerIds.includes(mine.answerId))) {
+      try {
+        confetti({ particleCount: 80, spread: 70, origin: { y: 0.6 } });
+      } catch (err) {
+        console.error('[OGIRI_BATTLE_CONFETTI] error', err);
+      }
+    }
+  }, [onBattleRevealed]);
+
+  const loadDetail = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
+    try {
+      const next = await fetchOgiriBattleDetail(battleId, currentUser.id);
+      if (prevStatusRef.current && prevStatusRef.current !== 'revealed' && next.battle.status === 'revealed') {
+        fireRevealEffects(next);
+      }
+      prevStatusRef.current = next.battle.status;
+      setDetail(next);
+      setErrorMsg('');
+    } catch (err) {
+      if (!silent) {
+        setErrorMsg(err instanceof Error ? err.message : 'ルーム情報の取得に失敗しました');
+      }
+    } finally {
+      if (!silent) setLoading(false);
+    }
+  }, [battleId, currentUser.id, fireRevealEffects]);
+
+  useEffect(() => {
+    prevStatusRef.current = null;
+    setAnswerText('');
+    loadDetail(false);
+  }, [battleId, loadDetail]);
+
+  useEffect(() => {
+    if (!detail || detail.battle.status === 'revealed') return;
+    const timer = window.setInterval(() => loadDetail(true), 4000);
+    return () => window.clearInterval(timer);
+  }, [detail?.battle.status, loadDetail]);
+
+  const handleJoin = async () => {
+    if (joining) return;
+    setJoining(true);
+    setErrorMsg('');
+    try {
+      setDetail(await joinOgiriBattle(battleId, currentUser.id));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '参戦に失敗しました');
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  const handleLeave = async () => {
+    if (joining) return;
+    setJoining(true);
+    setErrorMsg('');
+    try {
+      setDetail(await leaveOgiriBattle(battleId, currentUser.id));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '参戦取り消しに失敗しました');
+    } finally {
+      setJoining(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = answerText.trim();
+    if (!trimmed || submitting) return;
+    setSubmitting(true);
+    setErrorMsg('');
+    try {
+      const next = await submitOgiriBattleAnswer(battleId, currentUser.id, trimmed);
+      prevStatusRef.current = next.battle.status;
+      setDetail(next);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '提出に失敗しました。回答は残っているので再試行できます。');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleAdvance = async () => {
+    if (advancing) return;
+    setAdvancing(true);
+    setErrorMsg('');
+    try {
+      const next = await advanceOgiriBattle(battleId, currentUser.id);
+      if (prevStatusRef.current !== 'revealed' && next.battle.status === 'revealed') {
+        fireRevealEffects(next);
+      }
+      prevStatusRef.current = next.battle.status;
+      setDetail(next);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '開票処理に失敗しました');
+    } finally {
+      setAdvancing(false);
+    }
+  };
+
+  const handleToggleLaugh = async (answerId: string) => {
+    if (reactingId) return;
+    setReactingId(answerId);
+    setErrorMsg('');
+    try {
+      const res = await toggleOgiriBattleReaction(battleId, currentUser.id, answerId);
+      setDetail((prev) => {
+        if (!prev) return prev;
+        return {
+          ...prev,
+          votingEntries: prev.votingEntries.map((e) =>
+            e.answerId === answerId ? { ...e, laughCount: res.laughCount, userReacted: res.userReacted } : e
+          ),
+          revealedEntries: prev.revealedEntries.map((e) =>
+            e.answerId === answerId ? { ...e, laughCount: res.laughCount, userReacted: res.userReacted } : e
+          ),
+        };
+      });
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'スタンプ更新に失敗しました');
+    } finally {
+      setReactingId(null);
+    }
+  };
+
+  const handleRematchSameMembers = async () => {
+    if (!detail || creatingNext) return;
+    setCreatingNext(true);
+    setErrorMsg('');
+    try {
+      const carryOverUserIds = detail.battle.participants.map((p) => p.userId);
+      const nextDetail = await createOgiriBattle({
+        userId: currentUser.id,
+        modeType: detail.battle.modeType,
+        genre: detail.battle.genre,
+        isBlind: detail.battle.isBlind,
+        carryOverUserIds,
+      });
+      onSelectBattle(nextDetail.battle.battleId);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : '次の対決ルーム作成に失敗しました');
+    } finally {
+      setCreatingNext(false);
+    }
+  };
+
+  if (loading && !detail) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
+        対決ルームを読み込み中...
+      </div>
+    );
+  }
+
+  if (!detail) {
+    return (
+      <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center space-y-3">
+        <p className="text-sm font-bold text-rose-800">{errorMsg || '対決ルームが見つかりません'}</p>
+        <button
+          type="button"
+          onClick={onBack}
+          className="px-4 py-2 rounded-xl bg-slate-800 text-white keep-white text-xs font-black"
+        >
+          対決ロビーへ戻る
+        </button>
+      </div>
+    );
+  }
+
+  const { battle } = detail;
+  const tech = battle.modeType ? TECHNIQUE_MAP.get(battle.modeType) : null;
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm space-y-3">
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={onBack}
+            className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black flex items-center gap-1"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>ロビーへ</span>
+          </button>
+
+          <div className="flex items-center gap-2">
+            {battle.status !== 'revealed' && (
+              <button
+                type="button"
+                onClick={() => loadDetail(false)}
+                className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 flex items-center gap-1"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>状況更新</span>
+              </button>
+            )}
+            <span className="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black font-mono">
+              提出 {battle.submittedCount}/{battle.participantCount}人
+            </span>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {battle.participants.map((p) => (
+            <span
+              key={p.userId}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-xs font-bold border ${
+                p.hasSubmitted
+                  ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+                  : 'bg-slate-50 text-slate-700 border-slate-200'
+              }`}
+            >
+              <span>{p.userAvatar}</span>
+              <span>{p.userName}</span>
+              <span className="text-[11px]">{p.hasSubmitted ? '✅ 提出済み' : '🤔 考え中…'}</span>
+            </span>
+          ))}
+
+          {battle.status === 'open' && !detail.isParticipant && (
+            <button
+              type="button"
+              disabled={joining}
+              onClick={handleJoin}
+              className="px-3 py-1 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white keep-white text-xs font-black flex items-center gap-1"
+            >
+              <UserPlus className="w-3.5 h-3.5" />
+              <span>{joining ? '参加中...' : '🙋 参戦する！'}</span>
+            </button>
+          )}
+
+          {battle.status === 'open' && detail.isParticipant && !detail.hasSubmitted && (
+            <button
+              type="button"
+              disabled={joining}
+              onClick={handleLeave}
+              className="px-2.5 py-1 rounded-xl bg-white hover:bg-rose-50 border border-slate-300 text-slate-600 hover:text-rose-700 text-xs font-bold flex items-center gap-1"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>参加をやめる</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {errorMsg && (
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-300 text-rose-900 text-xs font-bold flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
+        </div>
+      )}
+
+      <div className="bg-white border-2 border-indigo-300 rounded-2xl p-4 sm:p-6 shadow-sm space-y-3">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="px-2.5 py-0.5 rounded-full bg-indigo-700 text-white keep-white text-xs font-black">
+            家族対決お題
+          </span>
+          {tech && (
+            <span className="px-2.5 py-0.5 rounded-full bg-fuchsia-100 text-fuchsia-900 border border-fuchsia-200 text-xs font-bold">
+              型指定: {tech.shortName}
+            </span>
+          )}
+          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold">
+            {OGIRI_GENRES.find((g) => g.id === battle.genre)?.label || 'おまかせ'}
+          </span>
+          {battle.isBlind && (
+            <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold">
+              🙈 匿名ブラインド開票
+            </span>
+          )}
+        </div>
+        <p className="text-lg sm:text-2xl font-black text-slate-900 leading-snug">
+          {battle.promptText}
+        </p>
+      </div>
+
+      {battle.status === 'open' && (
+        <OgiriBattleOpenPanel
+          detail={detail}
+          answerText={answerText}
+          onChangeAnswerText={setAnswerText}
+          submitting={submitting}
+          advancing={advancing}
+          joining={joining}
+          onJoin={handleJoin}
+          onSubmit={handleSubmit}
+          onAdvance={handleAdvance}
+        />
+      )}
+
+      {battle.status === 'voting' && (
+        <OgiriBattleVotingPanel
+          detail={detail}
+          reactingId={reactingId}
+          advancing={advancing}
+          onToggleLaugh={handleToggleLaugh}
+          onAdvance={handleAdvance}
+        />
+      )}
+
+      {battle.status === 'revealed' && (
+        <OgiriBattleResults
+          detail={detail}
+          currentUser={currentUser}
+          reactingId={reactingId}
+          creatingNext={creatingNext}
+          onToggleLaugh={handleToggleLaugh}
+          onRematchSameMembers={handleRematchSameMembers}
+          onBackToLobby={onBack}
+          onRefreshBattle={() => loadDetail(false)}
+          onOpenHallOfFame={onOpenHallOfFame}
+        />
+      )}
+    </div>
+  );
+};
