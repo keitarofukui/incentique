@@ -355,11 +355,12 @@ async function checkAndApplyInactivityPenalty(
 const STREAK_MILESTONE_DAYS = [2, 3, 4, 5, 6, 7, 10, 14, 21, 30, 50, 100, 150, 200, 250, 300, 365];
 
 /**
- * 「全カテゴリ制覇」判定に使うカテゴリ群。1日でこの5つすべてに記録があればボーナス。
+ * 「全カテゴリ制覇」判定に使うカテゴリ群。1日でこの6つすべてに記録があればボーナス。
  * 付与ポイントは point_rules の 'bonus_all_category'（保護者ポータルで変更・0で無効化）。
  */
 const ALL_CATEGORY_GROUPS = [
   { key: 'quiz', label: 'クイズ', icon: '🧠', match: "category IN ('quiz','study')" },
+  { key: 'ogiri', label: '大喜利', icon: '🎭', match: "category = 'ogiri'" },
   { key: 'input', label: 'インプット', icon: '📚', match: "category LIKE 'input\\_%' ESCAPE '\\'" },
   { key: 'training', label: '運動', icon: '🏋️', match: "category = 'training'" },
   { key: 'housework', label: '家事', icon: '🧹', match: "category = 'housework'" },
@@ -498,7 +499,7 @@ async function updateStreaks(db: any, userId: string): Promise<void> {
       FROM action_logs
       WHERE user_id = ?
       AND created_at >= datetime('now', '-36 hours')
-      AND category != 'bonus'
+      AND category NOT IN ('bonus', 'parent_adjustment')
       AND date(datetime(created_at, '+5 hours')) = ?
     `).bind(userId, logicalToday).first();
 
@@ -610,7 +611,7 @@ async function updateStreaks(db: any, userId: string): Promise<void> {
     newLast1000ptBonusDate = tierState.last_1000pt_bonus_date;
 
     // --- 全カテゴリ制覇ボーナス（1日1回）---
-    // 素点の多寡は問わない。ALL_CATEGORY_GROUPS の全カテゴリ（現在5種）に手を出したこと自体を評価する。
+    // 素点の多寡は問わない。ALL_CATEGORY_GROUPS の全カテゴリ（現在6種）に手を出したこと自体を評価する。
     const coveredAll = ALL_CATEGORY_GROUPS.every(
       (g) => Number((todayPointsResult as any)?.[`has_${g.key}`]) === 1
     );
@@ -621,8 +622,9 @@ async function updateStreaks(db: any, userId: string): Promise<void> {
       updatesRequired = true;
 
       if (pts > 0) {
+        const groupNames = ALL_CATEGORY_GROUPS.map((g) => g.label).join('・');
         bonusPointsTotal += pts;
-        bonusMessages.push(`【🎯全カテゴリ制覇！クイズ・インプット・運動・家事・食事コンプリート＋${pts}pt！】`);
+        bonusMessages.push(`【🎯全カテゴリ制覇！${groupNames}コンプリート＋${pts}pt！】`);
       }
     }
   }
@@ -752,10 +754,9 @@ app.get('/api/users/:id/summary', async (c) => {
     const todayCategories: { [key: string]: boolean } = {
       quiz: categoryList.includes('quiz') || categoryList.includes('study'),
       study: categoryList.includes('quiz') || categoryList.includes('study'),
+      ogiri: categoryList.includes('ogiri'),
       input_book: categoryList.includes('input_book') || categoryList.includes('input_manga') || categoryList.includes('input_movie') || categoryList.includes('input_drama'),
       training: categoryList.includes('training'),
-      // 家事は全カテゴリ制覇の5カテゴリの1つ。ここに無いと
-      // PersonalStreakCard:72 が常に false を読み、家事が未達成扱いになる
       housework: categoryList.includes('housework'),
       eat_rice: categoryList.includes('eat_rice') || categoryList.includes('eat_meat'),
     };
@@ -775,7 +776,7 @@ app.get('/api/users/:id/summary', async (c) => {
     if (aggCacheRow?.value) {
       try {
         const parsed = JSON.parse(aggCacheRow.value) as SummaryAggCache;
-        if (parsed && parsed.v === 2 && parsed.latestLogKey === latestLogKey) {
+        if (parsed && parsed.v === 4 && parsed.latestLogKey === latestLogKey) {
           cachedAgg = parsed;
         }
       } catch (err) {
@@ -796,13 +797,16 @@ app.get('/api/users/:id/summary', async (c) => {
       topActivities = cachedAgg.topActivities;
       penaltyHistory = cachedAgg.penaltyHistory;
     } else {
-      // 全期間集計（累計獲得pt・クイズ累計・カテゴリ内訳を1クエリに統合 + 種目別上位 + 失効履歴）
-      const [allCatRes, topActRes, penaltyRes] = await Promise.all([
+      // 全期間集計（累計獲得pt・クイズ累計・カテゴリ内訳を1クエリに統合 + 種目別上位 + 大喜利上位 + 失効履歴）
+      const [allCatRes, topActRes, topOgiriRes, penaltyRes] = await Promise.all([
         c.env.DB.prepare(
           "SELECT category, COUNT(*) as total_cnt, COALESCE(SUM(earned_points), 0) as net_pts, SUM(CASE WHEN earned_points > 0 THEN 1 ELSE 0 END) as pos_cnt, COALESCE(SUM(CASE WHEN earned_points > 0 THEN earned_points ELSE 0 END), 0) as pos_pts FROM action_logs WHERE user_id = ? AND status = 'approved' GROUP BY category"
         ).bind(userId).all<{ category: string; total_cnt: number; net_pts: number; pos_cnt: number; pos_pts: number }>(),
         c.env.DB.prepare(
           "SELECT category, title_or_menu, COUNT(*) as cnt, COALESCE(SUM(earned_points), 0) as pts FROM action_logs WHERE user_id = ? AND status = 'approved' AND earned_points > 0 AND category IN ('training', 'housework', 'input_book', 'input_manga', 'input_movie', 'input_drama', 'eat_rice', 'eat_meat') GROUP BY category, title_or_menu ORDER BY cnt DESC LIMIT 30"
+        ).bind(userId).all<{ category: string; title_or_menu: string; cnt: number; pts: number }>(),
+        c.env.DB.prepare(
+          "SELECT category, title_or_menu, COUNT(*) as cnt, COALESCE(SUM(earned_points), 0) as pts FROM action_logs WHERE user_id = ? AND status = 'approved' AND earned_points > 0 AND category = 'ogiri' GROUP BY category, title_or_menu ORDER BY pts DESC, MAX(created_at) DESC LIMIT 10"
         ).bind(userId).all<{ category: string; title_or_menu: string; cnt: number; pts: number }>(),
         c.env.DB.prepare(
           "SELECT id, title_or_menu, review_text, earned_points, created_at FROM action_logs WHERE user_id = ? AND category = 'parent_adjustment' AND earned_points < 0 AND (title_or_menu LIKE '%失効%' OR review_text LIKE '%失効%') ORDER BY created_at DESC LIMIT 20"
@@ -846,7 +850,7 @@ app.get('/api/users/:id/summary', async (c) => {
         .filter((item) => item.points > 0)
         .sort((a, b) => b.points - a.points);
 
-      topActivities = (topActRes.results || []).map((r) => ({
+      topActivities = [...(topActRes.results || []), ...(topOgiriRes.results || [])].map((r) => ({
         category: r.category,
         title: r.title_or_menu,
         count: Number(r.cnt) || 0,
@@ -863,7 +867,7 @@ app.get('/api/users/:id/summary', async (c) => {
 
       try {
         const cachePayload: SummaryAggCache = {
-          v: 2,
+          v: 4,
           latestLogKey,
           lifetimeEarnedPoints,
           quizTotalCount,
@@ -948,7 +952,7 @@ app.get('/api/users/:id/daily-stats', async (c) => {
     (results || []).forEach((row: any) => {
       const d = row.dateStr;
       if (!dateMap[d]) {
-        dateMap[d] = { dateStr: d, quiz: 0, input: 0, training: 0, meal: 0, ogiri: 0, bonus: 0, total: 0 };
+        dateMap[d] = { dateStr: d, quiz: 0, input: 0, training: 0, housework: 0, meal: 0, ogiri: 0, bonus: 0, total: 0 };
       }
       const cat = row.category;
       const pts = Number(row.points) || 0;
@@ -958,6 +962,8 @@ app.get('/api/users/:id/daily-stats', async (c) => {
         dateMap[d].input += pts;
       } else if (cat === 'training') {
         dateMap[d].training += pts;
+      } else if (cat === 'housework') {
+        dateMap[d].housework += pts;
       } else if (cat === 'eat_rice' || cat === 'eat_meat') {
         dateMap[d].meal += pts;
       } else if (cat === 'ogiri') {
@@ -2124,6 +2130,28 @@ app.delete('/api/action-logs/:id', async (c) => {
       )
         .bind(log.earned_points, log.user_id)
         .run();
+
+      // 大喜利ログ削除時は ogiri_answers.points_awarded も0へ戻し日次50pt上限との整合を保つ
+      if (log.category === 'ogiri') {
+        const rawReview = String(log.review_text || '');
+        const answerText = rawReview.startsWith('回答: ') ? rawReview.slice(4) : rawReview;
+        const sql = answerText
+          ? `SELECT id FROM ogiri_answers
+             WHERE user_id = ? AND review_status = 'completed' AND points_awarded = ? AND answer_text = ?
+             ORDER BY ABS(strftime('%s', created_at) - strftime('%s', ?)) ASC LIMIT 1`
+          : `SELECT id FROM ogiri_answers
+             WHERE user_id = ? AND review_status = 'completed' AND points_awarded = ?
+             ORDER BY ABS(strftime('%s', created_at) - strftime('%s', ?)) ASC LIMIT 1`;
+        const binds = answerText
+          ? [log.user_id, log.earned_points, answerText, log.created_at]
+          : [log.user_id, log.earned_points, log.created_at];
+        const targetAns = await c.env.DB.prepare(sql).bind(...binds).first<{ id: string }>();
+        if (targetAns?.id) {
+          await c.env.DB.prepare('UPDATE ogiri_answers SET points_awarded = 0 WHERE id = ?')
+            .bind(targetAns.id)
+            .run();
+        }
+      }
     }
 
     await c.env.DB.prepare('DELETE FROM action_logs WHERE id = ?').bind(id).run();

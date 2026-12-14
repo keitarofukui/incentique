@@ -179,6 +179,7 @@ export function registerBattleQueryRoutes(
            JOIN ogiri_prompts p ON b.prompt_id = p.id
            JOIN users u ON b.created_by = u.id
            WHERE b.status IN ('open', 'voting')
+             AND (b.status = 'voting' OR EXISTS (SELECT 1 FROM ogiri_battle_participants bp WHERE bp.battle_id = b.id))
            ORDER BY b.created_at DESC
            LIMIT 20`
         ).all<Record<string, unknown>>(),

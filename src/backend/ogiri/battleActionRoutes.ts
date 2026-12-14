@@ -182,6 +182,22 @@ export function registerBattleActionRoutes(
         .bind(battleId, userId)
         .run();
 
+      const [remainParts, remainAns] = await Promise.all([
+        c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM ogiri_battle_participants WHERE battle_id = ?')
+          .bind(battleId)
+          .first<{ cnt: number }>(),
+        c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM ogiri_answers WHERE battle_id = ?')
+          .bind(battleId)
+          .first<{ cnt: number }>(),
+      ]);
+
+      if ((Number(remainParts?.cnt) || 0) === 0 && (Number(remainAns?.cnt) || 0) === 0) {
+        await c.env.DB.prepare("DELETE FROM ogiri_battles WHERE id = ? AND status = 'open'")
+          .bind(battleId)
+          .run();
+        return c.json({ success: true, detail: null, deleted: true });
+      }
+
       const detail = await loadBattleDetail(c.env.DB, battleId, userId);
       return c.json({ success: true, detail });
     } catch (err) {

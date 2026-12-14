@@ -239,6 +239,7 @@ export interface DailyStatItem {
   quiz: number;
   input: number;
   training: number;
+  housework?: number;
   meal: number;
   ogiri?: number;
   bonus: number;
