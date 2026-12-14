@@ -1,20 +1,19 @@
-# テスト & QA検証レポート: 大喜利機能（AI採点 Ver.2.0 / 二段審査 / 殿堂入り）
+# テスト & QA検証レポート: 大喜利 任意参加型「家族せーの開票バトル」
 
-- 作成日時: 2026-12-14 18:41
+- 作成日時: 2026-12-14 19:11
 - 対象リポジトリ/ブランチ: game / main
-- 対象コミット: bf97c61（＋ローカル未コミット実装一式）
-- トピック: ogiri-feature
-- 上流 Artifact: なし（ユーザー提供 `ogiri-spec.md` / `ogiri-calibration.md` を正本として実装）
+- 対象コミット: e756303（＋ローカル未コミット実装一式）
+- トピック: ogiri-family-battle
+- 上流 Artifact: docs/test-report-ogiri-mvp.md（対象コミット: e756303）
 - **判定: PASS**
 
 ## 1. 判定サマリー
 | AC | 受け入れ基準 | 判定 | 根拠 |
 | :--- | :--- | :--- | :--- |
-| AC-1 | D1 マイグレーション `0005_ogiri.sql` の local/remote 適用および `PRAGMA table_info` 実在確認 | PASS | `[EV-1]` |
-| AC-2 | 付録 10 回答キャリブレーション（平均 55〜65 点 / 80 点以上 1〜2 件 / ブレ ±5 点以内） | PASS | `[EV-2]` |
-| AC-3 | `npx tsc --noEmit` 0 error、`npm run build` 成功、Workers デプロイ＆HTTP 200 確認 | PASS | `[EV-3]` |
-| AC-4 | 実ブラウザ操作検証（お題生成→採点→同一回答 0pt→履歴連携→殿堂入り表示・Console エラー 0 件） | PASS | `[EV-4]` |
-| AC-5 | 90 点以上殿堂入り掲載・笑ったスタンプ・取り下げ API 検証＆テストデータ完全削除 | PASS | `[EV-5]` |
+| AC-1 | D1 マイグレーション `0006_ogiri_battles.sql` の local/remote 適用および `PRAGMA table_info` 実在確認 | PASS | `[EV-1]` |
+| AC-2 | `npx tsc --noEmit` 0 error、`npm run build` 成功、本番デプロイ完了 | PASS | `[EV-2]` |
+| AC-3 | 2 名による API フル結合検証（`open`・`voting` 非公開制御、笑った投票、一斉開票・AI 総評・ポイント反映・次戦引継・クリーンアップ） | PASS | `[EV-3]` |
+| AC-4 | 実ブラウザ操作検証（ロビー→ルーム作成→秘密ロック提出→匿名お披露目→一斉発表・Console エラー 0 件） | PASS | `[EV-4]` |
 
 ## 2. D1 マイグレーション適用・テーブル実在確認（G-4）
 ### [EV-1] `wrangler d1 migrations list` / `PRAGMA table_info`
@@ -25,41 +24,34 @@ $ npx wrangler d1 migrations list quest-db --local
 $ npx wrangler d1 migrations list quest-db --remote
 ✅ No migrations to apply!
 
-$ npx wrangler d1 execute quest-db --remote --command="PRAGMA table_info(ogiri_prompts); PRAGMA table_info(ogiri_answers); PRAGMA table_info(ogiri_reactions);"
-# ogiri_prompts: id, user_id, prompt_text, mode_type, genre, hint_revealed, created_at (7 columns)
-# ogiri_answers: id, prompt_id, user_id, parent_answer_id, answer_text, normalized_answer, score_total, score_breakdown_json, rank, logic_analysis, logic_types_json, one_line_comment, feedback_json, brushup_text, beta_example, mode_type_matched, assist_flag, points_awarded, point_breakdown_json, is_hall_of_fame, hall_of_fame_at, scored_model, primary_score, review_status, sealed_beta_text, created_at (26 columns)
-# ogiri_reactions: id, answer_id, user_id, reaction_type, created_at (5 columns)
+$ npx wrangler d1 execute quest-db --remote --command="PRAGMA table_info(ogiri_battles); PRAGMA table_info(ogiri_battle_participants);"
+# ogiri_battles: id, prompt_id, created_by, mode_type, genre, is_blind, status, ai_summary, created_at, revealed_at (10 columns)
+# ogiri_battle_participants: id, battle_id, user_id, joined_at (4 columns)
+# ogiri_answers: battle_id カラム追加を確認（計 27 columns）
 ```
 
-## 3. 10 回答キャリブレーションテスト（`gemini-3.8-flash`）
-### [EV-2] `$ node tools/test_ogiri_calibration.mjs` 実測結果
-- モデル: `gemini-3.8-flash`（`temperature: 0.25`, `thinkingLevel: MEDIUM`）
-- **平均点: 58.5 点**（基準: 55〜65 点）
-- **80 点以上件数: 1 件**（#7 = 80 点、基準: 1〜2 件）
-- **90 点以上件数: 0 件**（基準: 0 件）
-- **キャップ確認**: #2 = 45 点（納得感 7 点）、#3 = 49 点（引き算 8 点）でいずれも 65 点以下
-- **同一回答ブレ**: #1 (`43` vs `46`, 差 3 点)、#5 (`73` vs `72`, 差 1 点)、#7 (`80` vs `77`, 差 3 点) — 最大 ±3 点（基準: ±5 点以内）
-- **平均応答時間**: 9,712 ms
-- **総合判定**: `PASS`
-
-## 4. ビルド・デプロイ・疎通確認（G-9）
-### [EV-3] `$ npx tsc --noEmit && npm run build && npm run deploy`
+## 3. ビルド・デプロイ確認（G-9）
+### [EV-2] `$ npx tsc --noEmit && npm run build && npm run deploy`
 ```text
 npx tsc --noEmit -> 0 errors
-vite build -> dist/index.html, dist/winter/index.html, dist/assets/* 生成 (1.30s)
-wrangler deploy -> Current Version ID: 3f23427a-4e5d-4bde-a7cf-f4e6508a1590
-GET /api/ogiri/hall-of-fame -> HTTP/2 200 {"success":true,"entries":[],"stats":{"allTimeHighScore":0,"pointsToHallOfFame":90,"userBestScore":0,"totalEntries":0}}
+vite build -> dist/index.html, dist/winter/index.html, dist/assets/* 生成 (1.60s)
+wrangler deploy -> Current Version ID: 7664f899-fc34-4d87-b1ab-1fc98a33ae1c
 ```
 
-## 5. 実画面検証（ブラウザ操作・G-13）
-### [EV-4] 一時テストユーザーを用いた実ブラウザ E2E 検証
-- **操作:** 一時テストユーザーでログイン後、ヘッダーの `🎭 大喜利` タブをクリックし、`お題を出す` ボタンをクリック。表示されたお題に対して回答を入力し `AIに採点してもらう` をクリックして画面遷移・採点結果を待機。さらに `同じお題でもう一答` をクリックし同一回答を再入力・送信した上で、`📅 履歴` タブと `🏆 殿堂入り` サブタブへ画面遷移してスクリーンショットを確認した。
-- **観測:**
-  - ライトテーマ上で生成お題（`「この学校、なんかおかしい…」一体どんな学校？`）が高コントラストで視認でき、1 回目採点で `72点（良回答）`・一言講評・ロジック解剖・5 項目スコアバー・添削・`+5 pt` 付与（ヘッダー残高 `0 pt -> 5 pt`）が表示された。ブラッシュアップ完成文はデフォルト非表示（`ヒント（完成文）を見る` ボタンのみ表示）を確認。
-  - 同一回答の再送信時は `74点（良回答）` に対し獲得ポイント `+0 pt`（`同一・類似回答のため対象外`）となり、残高が `5 pt` のまま増えないことを確認。
-  - `📅 履歴` タブに `🎭 大喜利` カテゴリで記録され、`🏆 殿堂入り` サブタブで `歴代最高記録` と `あと○点で殿堂入り` の表示を確認。
-- **Console:** エラー 0 件（失敗ネットワークリクエスト 0 件）。
+## 4. 2 名による API フル結合検証
+### [EV-3] 一時テストユーザー 2 名を用いた結合確認＆クリーンアップ
+- ユーザーAでブラインド ON ルーム作成（`status='open'`）→ ユーザーBが任意参戦（`POST .../join`）→ 両名回答提出（`POST .../submit`）。
+- `open` 中の `GET /api/ogiri/battles/:id` で `votingEntries: []`, `revealedEntries: []`（互いの回答・点数が非返却）を確認。
+- `POST .../advance` で `voting` へ遷移し、作者・点数が伏せられた `回答A` / `回答B` のみ返却されることを確認。`POST .../reactions` で相手回答への「笑った」トグル（`laughCount: 1`）を確認。
+- 2 回目の `POST .../advance` で `revealed` へ遷移し、両名への段階ポイント付与（台帳反映）・`aiSummary`（仮ラベルのみ使用）・`topScoreAnswerIds` / `topLaughAnswerIds` 算出を確認。
+- `carryOverUserIds` 付き `POST /api/ogiri/battles` で同一メンバー次戦ルーム作成を確認後、両テストユーザーを `DELETE /api/users/:id` で完全削除し残存ゼロを確認。
 
-### [EV-5] 90 点以上殿堂入り API 結合検証＆テストデータ完全削除
-- 一時テストユーザー専用の 92 点（アシスト無）データにて、`POST .../hall-of-fame` (`isHallOfFame: true`) → `GET /api/ogiri/hall-of-fame` 掲載確認 → `POST .../reactions` (`laughCount: 1, userReacted: true`) → `DELETE .../hall-of-fame` (`isHallOfFame: false`) の正常動作を確認。
-- 検証完了後、`DELETE /api/users/<testUserId>` を実行し、テスト用ユーザー・ログ・大喜利データを完全削除し `entries: []`・`allTimeHighScore: 0` に戻ったことを確認。
+## 5. 実画面検証（ブラウザ操作・G-13）
+### [EV-4] 一時テストユーザーを用いた実ブラウザ検証
+- **操作:** 一時テストユーザーでログイン後、ヘッダーの `🎭 大喜利` → `⚔️ 家族対決` サブタブをクリック。`匿名ブラインド開票` ON で `対決ルームを作る` をクリックし、表示されたお題に回答を入力して `回答を提出する（秘密ロック）` を押下。その後 `🥁 匿名お披露目へ進む！` → `🎉 作者＆AI採点を一斉発表！` へと画面遷移させ、結果表示とスクリーンショットを確認した。
+- **観測:**
+  - 提出直後は `提出完了！開票まで回答と点数は秘密です` と表示され、点数非公開かつヘッダー残高が `0 pt` のまま維持された。
+  - 匿名お披露目画面では作者名・AI 点数が隠され、`回答A` と回答本文のみ表示された。
+  - 一斉発表画面では `🎙 AI司会の対決総評`・作者名・スコア（`51点`）・ランク・5 項目スコア・`+1pt`（ヘッダー残高 `0 pt -> 1 pt` 更新）・`🔥 同じメンバーで次の1問！` ボタンが崩れなく表示された。
+  - 検証完了後に一時テストユーザーを `DELETE /api/users/:id` で削除し残存 0 件を確認。
+- **Console:** エラー 0 件。

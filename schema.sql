@@ -205,11 +205,13 @@ CREATE TABLE IF NOT EXISTS ogiri_answers (
   primary_score INTEGER,
   review_status TEXT NOT NULL DEFAULT 'completed',
   sealed_beta_text TEXT,
+  battle_id TEXT,
   created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 CREATE INDEX IF NOT EXISTS idx_ogiri_answers_user_date ON ogiri_answers (user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_ogiri_answers_prompt_user ON ogiri_answers (prompt_id, user_id, created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_ogiri_answers_hof ON ogiri_answers (is_hall_of_fame, hall_of_fame_at DESC);
+CREATE INDEX IF NOT EXISTS idx_ogiri_answers_battle ON ogiri_answers (battle_id, created_at ASC);
 
 CREATE TABLE IF NOT EXISTS ogiri_reactions (
   id TEXT PRIMARY KEY,
@@ -220,3 +222,27 @@ CREATE TABLE IF NOT EXISTS ogiri_reactions (
   UNIQUE(answer_id, user_id, reaction_type)
 );
 CREATE INDEX IF NOT EXISTS idx_ogiri_reactions_answer ON ogiri_reactions (answer_id);
+
+-- 大喜利 任意参加型「家族せーの開票バトル」
+CREATE TABLE IF NOT EXISTS ogiri_battles (
+  id TEXT PRIMARY KEY,
+  prompt_id TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  mode_type TEXT,
+  genre TEXT NOT NULL DEFAULT 'random',
+  is_blind INTEGER NOT NULL DEFAULT 1,
+  status TEXT NOT NULL DEFAULT 'open',
+  ai_summary TEXT NOT NULL DEFAULT '',
+  created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  revealed_at DATETIME
+);
+CREATE INDEX IF NOT EXISTS idx_ogiri_battles_status_date ON ogiri_battles (status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS ogiri_battle_participants (
+  id TEXT PRIMARY KEY,
+  battle_id TEXT NOT NULL,
+  user_id TEXT NOT NULL,
+  joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE(battle_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS idx_ogiri_battle_participants_battle ON ogiri_battle_participants (battle_id, joined_at ASC);
