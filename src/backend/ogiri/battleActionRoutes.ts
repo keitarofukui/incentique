@@ -13,6 +13,19 @@ import {
   VALID_TECHNIQUE_SET,
 } from './routeHelpers';
 
+async function parseDeleteUserId(c: {
+  req: { text: () => Promise<string>; query: (k: string) => string | undefined };
+}): Promise<string> {
+  let body: { userId?: string } = {};
+  try {
+    const raw = await c.req.text();
+    if (raw.trim()) body = JSON.parse(raw) as { userId?: string };
+  } catch (err) {
+    console.error('[OGIRI_BATTLE_DELETE] body parse error', err);
+  }
+  return (body.userId || c.req.query('user_id') || '').trim();
+}
+
 export function registerBattleActionRoutes(
   router: Hono<{ Bindings: OgiriBindings }>,
   deps: OgiriRouteDeps
@@ -148,18 +161,52 @@ export function registerBattleActionRoutes(
     }
   });
 
+  /** 5.5 対決ルームのクローズ（作成者または参戦者、未開票のみ） */
+  router.delete(`${API_ROUTES.OGIRI_BATTLES}/:id`, async (c) => {
+    try {
+      const battleId = c.req.param('id');
+      const userId = await parseDeleteUserId(c);
+      if (!userId) return c.json({ success: false, error: 'userId is required' }, 400);
+
+      const [battle, participantRow] = await Promise.all([
+        c.env.DB.prepare('SELECT id, created_by, status FROM ogiri_battles WHERE id = ?')
+          .bind(battleId)
+          .first<{ id: string; created_by: string; status: string }>(),
+        c.env.DB.prepare('SELECT id FROM ogiri_battle_participants WHERE battle_id = ? AND user_id = ?')
+          .bind(battleId, userId)
+          .first<{ id: string }>(),
+      ]);
+
+      if (!battle) return c.json({ success: false, error: '対決ルームが見つかりません' }, 404);
+      if (battle.status === 'revealed') {
+        return c.json({ success: false, error: '開票済みの対決ルームはクローズできません' }, 400);
+      }
+      if (battle.created_by !== userId && !participantRow) {
+        return c.json({ success: false, error: '作成者または参戦者のみルームをクローズできます' }, 403);
+      }
+
+      await c.env.DB.prepare(
+        'DELETE FROM ogiri_reactions WHERE answer_id IN (SELECT id FROM ogiri_answers WHERE battle_id = ?)'
+      ).bind(battleId).run();
+      await c.env.DB.prepare(
+        "DELETE FROM ogiri_answers WHERE battle_id = ? AND review_status = 'battle_hidden'"
+      ).bind(battleId).run();
+      await c.env.DB.prepare('DELETE FROM ogiri_battle_participants WHERE battle_id = ?').bind(battleId).run();
+      await c.env.DB.prepare("DELETE FROM ogiri_battles WHERE id = ? AND status IN ('open', 'voting')").bind(battleId).run();
+
+      return c.json({ success: true, closed: true, battleId });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[OGIRI_BATTLE_CLOSE] error:', msg);
+      return c.json({ success: false, error: `ルームのクローズに失敗しました: ${msg}` }, 500);
+    }
+  });
+
   /** 5. 参戦取り消し（未提出かつopen中のみ） */
   router.delete(`${API_ROUTES.OGIRI_BATTLES}/:id/join`, async (c) => {
     try {
       const battleId = c.req.param('id');
-      let body: { userId?: string } = {};
-      try {
-        const raw = await c.req.text();
-        if (raw.trim()) body = JSON.parse(raw) as { userId?: string };
-      } catch (err) {
-        console.error('[OGIRI_BATTLE_LEAVE] body parse error', err);
-      }
-      const userId = (body.userId || c.req.query('user_id') || '').trim();
+      const userId = await parseDeleteUserId(c);
       if (!userId) return c.json({ success: false, error: 'userId is required' }, 400);
 
       const [battle, submitted] = await Promise.all([
@@ -203,6 +250,47 @@ export function registerBattleActionRoutes(
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       return c.json({ success: false, error: msg }, 500);
+    }
+  });
+
+  /** 5.5 対決ルームのクローズ（作成者または参戦者、未開票のみ） */
+  router.delete(`${API_ROUTES.OGIRI_BATTLES}/:id`, async (c) => {
+    try {
+      const battleId = c.req.param('id');
+      const userId = await parseDeleteUserId(c);
+      if (!userId) return c.json({ success: false, error: 'userId is required' }, 400);
+
+      const [battle, participantRow] = await Promise.all([
+        c.env.DB.prepare('SELECT id, created_by, status FROM ogiri_battles WHERE id = ?')
+          .bind(battleId)
+          .first<{ id: string; created_by: string; status: string }>(),
+        c.env.DB.prepare('SELECT id FROM ogiri_battle_participants WHERE battle_id = ? AND user_id = ?')
+          .bind(battleId, userId)
+          .first<{ id: string }>(),
+      ]);
+
+      if (!battle) return c.json({ success: false, error: '対決ルームが見つかりません' }, 404);
+      if (battle.status === 'revealed') {
+        return c.json({ success: false, error: '開票済みの対決ルームはクローズできません' }, 400);
+      }
+      if (battle.created_by !== userId && !participantRow) {
+        return c.json({ success: false, error: '作成者または参戦者のみルームをクローズできます' }, 403);
+      }
+
+      await c.env.DB.prepare(
+        'DELETE FROM ogiri_reactions WHERE answer_id IN (SELECT id FROM ogiri_answers WHERE battle_id = ?)'
+      ).bind(battleId).run();
+      await c.env.DB.prepare(
+        "DELETE FROM ogiri_answers WHERE battle_id = ? AND review_status = 'battle_hidden'"
+      ).bind(battleId).run();
+      await c.env.DB.prepare('DELETE FROM ogiri_battle_participants WHERE battle_id = ?').bind(battleId).run();
+      await c.env.DB.prepare("DELETE FROM ogiri_battles WHERE id = ? AND status IN ('open', 'voting')").bind(battleId).run();
+
+      return c.json({ success: true, closed: true, battleId });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error('[OGIRI_BATTLE_CLOSE] error:', msg);
+      return c.json({ success: false, error: `ルームのクローズに失敗しました: ${msg}` }, 500);
     }
   });
 

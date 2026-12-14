@@ -209,3 +209,23 @@ export async function toggleOgiriBattleReaction(
     userReacted: Boolean(data.userReacted),
   };
 }
+
+export async function closeOgiriBattle(
+  battleId: string,
+  userId: string
+): Promise<void> {
+  await requestBattleJson<{
+    success?: boolean;
+    error?: string;
+    closed?: boolean;
+  }>(
+    `${API_ROUTES.OGIRI_BATTLES}/${battleId}`,
+    {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    },
+    'OGIRI_BATTLE_CLOSE',
+    'ルームのクローズに失敗しました'
+  );
+}

@@ -9,6 +9,7 @@ import {
 import { User } from '../types';
 import { formatLogDateTime } from '../dateUtils';
 import {
+  closeOgiriBattle,
   createOgiriBattle,
   fetchOgiriBattles,
   joinOgiriBattle,
@@ -21,6 +22,7 @@ import {
   RefreshCw,
   Swords,
   UserPlus,
+  XCircle,
 } from 'lucide-react';
 
 interface OgiriBattleLobbyProps {
@@ -38,6 +40,7 @@ export const OgiriBattleLobby: React.FC<OgiriBattleLobbyProps> = ({
   const [loading, setLoading] = useState<boolean>(true);
   const [creating, setCreating] = useState<boolean>(false);
   const [joiningId, setJoiningId] = useState<string | null>(null);
+  const [closingId, setClosingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   const [modeType, setModeType] = useState<OgiriTechniqueId | 'random'>('random');
@@ -49,7 +52,7 @@ export const OgiriBattleLobby: React.FC<OgiriBattleLobbyProps> = ({
     try {
       const list = await fetchOgiriBattles();
       setBattles(list);
-      setErrorMsg('');
+      if (!silent) setErrorMsg('');
     } catch (err) {
       if (!silent) {
         setErrorMsg(err instanceof Error ? err.message : '対決一覧の取得に失敗しました');
@@ -100,6 +103,25 @@ export const OgiriBattleLobby: React.FC<OgiriBattleLobbyProps> = ({
       setErrorMsg(err instanceof Error ? err.message : '参戦に失敗しました');
     } finally {
       setJoiningId(null);
+    }
+  };
+
+  const handleCloseBattle = async (battle: OgiriBattleSummaryItem) => {
+    if (closingId) return;
+    const msg = battle.submittedCount > 0
+      ? `すでに ${battle.submittedCount} 件の回答が提出されています（開票されずに破棄されます）。\nこの対決ルームをクローズしますか？`
+      : 'この対決ルームをクローズ（終了）しますか？';
+    if (!window.confirm(msg)) return;
+
+    setClosingId(battle.battleId);
+    setErrorMsg('');
+    try {
+      await closeOgiriBattle(battle.battleId, currentUser.id);
+      setBattles((prev) => prev.filter((item) => item.battleId !== battle.battleId));
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ルームのクローズに失敗しました');
+    } finally {
+      setClosingId(null);
     }
   };
 
@@ -279,28 +301,41 @@ export const OgiriBattleLobby: React.FC<OgiriBattleLobbyProps> = ({
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    disabled={joiningId === b.battleId}
-                    onClick={() => handleJoinAndEnter(b)}
-                    className={`w-full py-2 px-3 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 transition-all ${
-                      joined || b.status !== 'open'
-                        ? 'bg-slate-700 hover:bg-slate-600 text-white keep-white'
-                        : 'bg-indigo-700 hover:bg-indigo-800 text-white keep-white'
-                    } disabled:opacity-50`}
-                  >
-                    {joined || b.status !== 'open' ? (
-                      <>
-                        <DoorOpen className="w-4 h-4" />
-                        <span>ルームを開く</span>
-                      </>
-                    ) : (
-                      <>
-                        <UserPlus className="w-4 h-4" />
-                        <span>{joiningId === b.battleId ? '参加中...' : '🙋 参戦する！'}</span>
-                      </>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={joiningId === b.battleId || closingId === b.battleId}
+                      onClick={() => handleJoinAndEnter(b)}
+                      className={`flex-1 py-2 px-3 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 transition-all ${
+                        joined || b.status !== 'open'
+                          ? 'bg-slate-700 hover:bg-slate-600 text-white keep-white'
+                          : 'bg-indigo-700 hover:bg-indigo-800 text-white keep-white'
+                      } disabled:opacity-50`}
+                    >
+                      {joined || b.status !== 'open' ? (
+                        <>
+                          <DoorOpen className="w-4 h-4" />
+                          <span>ルームを開く</span>
+                        </>
+                      ) : (
+                        <>
+                          <UserPlus className="w-4 h-4" />
+                          <span>{joiningId === b.battleId ? '参加中...' : '🙋 参戦する！'}</span>
+                        </>
+                      )}
+                    </button>
+                    {(b.createdBy === currentUser.id || joined) && (
+                      <button
+                        type="button"
+                        disabled={closingId === b.battleId}
+                        onClick={() => handleCloseBattle(b)}
+                        className="py-2 px-3 rounded-xl bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 font-black text-xs flex items-center justify-center gap-1 shrink-0 disabled:opacity-50"
+                      >
+                        <XCircle className="w-3.5 h-3.5" />
+                        <span>{closingId === b.battleId ? '終了中...' : '閉じる'}</span>
+                      </button>
                     )}
-                  </button>
+                  </div>
                 </div>
               );
             })}

@@ -5,6 +5,7 @@ import { OGIRI_GENRES, OGIRI_TECHNIQUES } from '../../shared/ogiriTypes';
 import { User } from '../types';
 import {
   advanceOgiriBattle,
+  closeOgiriBattle,
   createOgiriBattle,
   fetchOgiriBattleDetail,
   joinOgiriBattle,
@@ -20,6 +21,7 @@ import {
   LogOut,
   RefreshCw,
   UserPlus,
+  XCircle,
 } from 'lucide-react';
 
 interface OgiriBattleRoomProps {
@@ -47,14 +49,19 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [advancing, setAdvancing] = useState<boolean>(false);
   const [joining, setJoining] = useState<boolean>(false);
+  const [closing, setClosing] = useState<boolean>(false);
   const [reactingId, setReactingId] = useState<string | null>(null);
   const [creatingNext, setCreatingNext] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
 
   const prevStatusRef = useRef<string | null>(null);
+  const onBattleRevealedRef = useRef(onBattleRevealed);
+  useEffect(() => {
+    onBattleRevealedRef.current = onBattleRevealed;
+  }, [onBattleRevealed]);
 
   const fireRevealEffects = useCallback((next: OgiriBattleDetail) => {
-    onBattleRevealed();
+    onBattleRevealedRef.current();
     const mine = next.revealedEntries.find((e) => e.isMine);
     if (mine && (mine.scoreTotal >= 90 || next.topScoreAnswerIds.includes(mine.answerId))) {
       try {
@@ -63,7 +70,7 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
         console.error('[OGIRI_BATTLE_CONFETTI] error', err);
       }
     }
-  }, [onBattleRevealed]);
+  }, []);
 
   const loadDetail = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -74,10 +81,16 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
       }
       prevStatusRef.current = next.battle.status;
       setDetail(next);
-      setErrorMsg('');
+      if (!silent) setErrorMsg('');
     } catch (err) {
+      const msg = err instanceof Error ? err.message : 'ルーム情報の取得に失敗しました';
+      if (msg.includes('見つかりません')) {
+        setDetail(null);
+        setErrorMsg('この対決ルームはクローズされました');
+        return;
+      }
       if (!silent) {
-        setErrorMsg(err instanceof Error ? err.message : 'ルーム情報の取得に失敗しました');
+        setErrorMsg(msg);
       }
     } finally {
       if (!silent) setLoading(false);
@@ -87,8 +100,11 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
   useEffect(() => {
     prevStatusRef.current = null;
     setAnswerText('');
+  }, [battleId]);
+
+  useEffect(() => {
     loadDetail(false);
-  }, [battleId, loadDetail]);
+  }, [loadDetail]);
 
   useEffect(() => {
     if (!detail || detail.battle.status === 'revealed') return;
@@ -208,6 +224,25 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
     }
   };
 
+  const handleCloseBattle = async () => {
+    if (!detail || closing) return;
+    const msg = detail.battle.submittedCount > 0
+      ? `すでに ${detail.battle.submittedCount} 件の回答が提出されています（開票されずに破棄されます）。\nこの対決ルームをクローズしますか？`
+      : 'この対決ルームをクローズ（終了）しますか？';
+    if (!window.confirm(msg)) return;
+
+    setClosing(true);
+    setErrorMsg('');
+    try {
+      await closeOgiriBattle(battleId, currentUser.id);
+      onBack();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'ルームのクローズに失敗しました');
+    } finally {
+      setClosing(false);
+    }
+  };
+
   if (loading && !detail) {
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-600">
@@ -247,7 +282,7 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
             <span>ロビーへ</span>
           </button>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 flex-wrap">
             {battle.status !== 'revealed' && (
               <button
                 type="button"
@@ -256,6 +291,17 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>状況更新</span>
+              </button>
+            )}
+            {battle.status !== 'revealed' && (battle.createdBy === currentUser.id || detail.isParticipant) && (
+              <button
+                type="button"
+                disabled={closing}
+                onClick={handleCloseBattle}
+                className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-rose-300 text-xs font-bold text-rose-700 flex items-center gap-1 disabled:opacity-50"
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>{closing ? '終了中...' : 'ルームを閉じる'}</span>
               </button>
             )}
             <span className="px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-900 text-xs font-black font-mono">

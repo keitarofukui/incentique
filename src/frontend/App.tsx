@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { User, WishItem, ActionLog, UserGoal, UserSummary, DailyStatItem } from './types';
 import { LoginSelectScreen } from './components/LoginSelectScreen';
 import { Header } from './components/Header';
@@ -70,9 +70,9 @@ export const App: React.FC = () => {
     setActiveTab(newTab);
   }, [activeTab, TAB_CYCLE]);
 
-  // Touch Swipe Gesture State & Handlers
-  const [touchStartX, setTouchStartX] = useState<number | null>(null);
-  const [touchStartY, setTouchStartY] = useState<number | null>(null);
+  // Touch Swipe Gesture State & Handlers (useRef so touching UI controls never triggers re-renders)
+  const touchStartXRef = useRef<number | null>(null);
+  const touchStartYRef = useRef<number | null>(null);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     const target = e.target as HTMLElement;
@@ -84,26 +84,28 @@ export const App: React.FC = () => {
       target.closest('.slider') ||
       target.closest('.no-swipe')
     ) {
-      setTouchStartX(null);
-      setTouchStartY(null);
+      touchStartXRef.current = null;
+      touchStartYRef.current = null;
       return;
     }
 
     if (e.touches.length === 1) {
-      setTouchStartX(e.touches[0].clientX);
-      setTouchStartY(e.touches[0].clientY);
+      touchStartXRef.current = e.touches[0].clientX;
+      touchStartYRef.current = e.touches[0].clientY;
     }
   };
 
   const handleTouchEnd = (e: React.TouchEvent) => {
-    if (touchStartX === null || touchStartY === null) return;
+    const startX = touchStartXRef.current;
+    const startY = touchStartYRef.current;
+    if (startX === null || startY === null) return;
     if (e.changedTouches.length !== 1) return;
 
     const touchEndX = e.changedTouches[0].clientX;
     const touchEndY = e.changedTouches[0].clientY;
 
-    const deltaX = touchEndX - touchStartX;
-    const deltaY = touchEndY - touchStartY;
+    const deltaX = touchEndX - startX;
+    const deltaY = touchEndY - startY;
 
     // Detect horizontal swipe: min 50px horizontal, and horizontal movement must be 1.5x vertical
     if (Math.abs(deltaX) > 50 && Math.abs(deltaX) > Math.abs(deltaY) * 1.5) {
@@ -114,8 +116,8 @@ export const App: React.FC = () => {
       }
     }
 
-    setTouchStartX(null);
-    setTouchStartY(null);
+    touchStartXRef.current = null;
+    touchStartYRef.current = null;
   };
 
   const handleUserSelect = (user: User) => {
