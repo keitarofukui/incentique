@@ -9,4 +9,5 @@ export const API_ROUTES = {
   OGIRI_ANSWERS: '/api/ogiri/answers',
   OGIRI_HALL_OF_FAME: '/api/ogiri/hall-of-fame',
   OGIRI_HISTORY: '/api/ogiri/history',
+  OGIRI_BATTLES: '/api/ogiri/battles',
 } as const;
