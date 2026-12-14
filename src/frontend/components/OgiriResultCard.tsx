@@ -123,11 +123,16 @@ export const OgiriResultCard: React.FC<OgiriResultCardProps> = ({
                   <div>本日初80点+: +{result.pointBreakdown.first80Bonus}pt</div>
                 )}
                 {result.pointBreakdown.isJackpot && (
-                  <div className="font-bold text-fuchsia-800">🎰 90点+ 殿堂級ジャックポット！</div>
+                  <div className="font-bold text-fuchsia-800">🎰 90点+ 殿堂級ジャックポット（上限外）！</div>
                 )}
                 {result.pointBreakdown.dailyCapApplied && result.pointBreakdown.dailyUnder90Limit > 0 && (
                   <div className="font-bold text-rose-700">
-                    89点以下日次上限({result.pointBreakdown.dailyUnder90Limit}pt)適用
+                    89点以下日次上限({result.pointBreakdown.dailyUnder90Limit}pt)適用（※90点以上は上限外）
+                  </div>
+                )}
+                {!result.pointBreakdown.isJackpot && result.pointBreakdown.dailyUnder90Limit > 0 && (
+                  <div className="text-[10px] text-amber-800/80 font-mono">
+                    本日通常枠: {Math.min(result.pointBreakdown.dailyUnder90Limit, result.pointBreakdown.dailyUnder90UsedBefore + result.pointsAwarded)} / {result.pointBreakdown.dailyUnder90Limit}pt
                   </div>
                 )}
               </>

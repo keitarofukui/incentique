@@ -107,7 +107,7 @@ export const OgiriPromptControls: React.FC<OgiriPromptControlsProps> = ({
 
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
         <div className="text-[11px] text-slate-600 font-medium">
-          60点未満 1pt / 60点台 3pt / 70点台 5pt / 80点台 10pt / 90〜94点 50pt / 95点以上 100pt
+          60点未満 1pt / 60点台 3pt / 70点台 5pt / 80点台 10pt / 90〜94点 50pt / 95点以上 100pt（89点以下 1日最大200pt／90点以上は上限外）
         </div>
         <button
           type="button"

@@ -237,7 +237,7 @@ export const StreakBonusInfo: React.FC<Props> = ({ onNavigate }) => {
           </p>
           <ul className="text-xs text-slate-300 space-y-1.5 list-disc list-inside leading-relaxed">
             <li>獲得ポイントはガチャ倍率なしの<strong className="text-fuchsia-300">全額「素点」扱い</strong>となり、中級・神ストリークや突破ボーナスの達成にそのままカウントされます。</li>
-            <li>1日の回数・ポイント上限はなく何度でも挑戦できます（同じ・ほぼ同じ回答の連投は0pt）。</li>
+            <li>89点以下の積み上げは1日最大 <strong className="text-white">200pt</strong>、90点以上は上限外のジャックポットです（回数無制限・同じ回答の連投は0pt）。</li>
           </ul>
         </div>
       </div>

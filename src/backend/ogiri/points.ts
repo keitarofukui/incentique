@@ -19,7 +19,7 @@ export interface CalculatePointsInput {
  * 大喜利のポイント付与額を計算する。
  * - 重複・ほぼ同じ回答は 0pt
  * - 同一お題の書き直しは前回最高点を超えた場合のみ段階差額を付与
- * - 日次上限なし（DAILY_UNDER_90_CAP === 0）
+ * - 89点以下は1日上限200pt（DAILY_UNDER_90_CAP）、90点以上のジャックポットは上限外
  * - 型縛り成功 +5pt（同一お題で1回）、日初80点以上 +10pt（1日1回）
  */
 export async function calculateOgiriPoints(
@@ -149,9 +149,9 @@ export async function calculateOgiriPoints(
 
   const reasons: string[] = [];
   if (isJackpot) {
-    reasons.push('90点以上の殿堂級ジャックポット！');
+    reasons.push('90点以上の殿堂級ジャックポット（日次上限外）！');
   } else if (dailyCapApplied) {
-    reasons.push(`本日の通常上限(${dailyLimit}pt)に到達`);
+    reasons.push(`本日の通常上限(${dailyLimit}pt)に到達（90点以上は上限外）`);
   }
   if (rewriteDiffApplied) {
     reasons.push(stagePoints > 0 ? '書き直し記録更新による差分付与' : '前回スコア未更新のため段階ptなし');

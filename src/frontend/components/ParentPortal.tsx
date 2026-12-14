@@ -1230,7 +1230,7 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
             </div>
             <ul className="text-xs text-slate-400 space-y-1 list-disc list-inside pt-1">
               <li>型縛り成功で <strong className="text-slate-200">+5pt</strong>、その日初の80点以上で <strong className="text-slate-200">+10pt</strong>（同じ回答の再送は0pt）。</li>
-              <li>1日の回数・ポイント上限はありません（90点以上は殿堂入り対象＆50〜100ptのジャックポット）。</li>
+              <li>89点以下の積み上げは <strong className="text-slate-200">1日最大200pt</strong>、90点以上のジャックポット（50pt/100pt）は上限外で付与（回数無制限）。</li>
               <li>ラッキーガチャ倍率は適用されず、獲得額がそのまま <strong className="text-slate-200">素点（連続・突破ボーナス対象）＆全6カテゴリ制覇対象</strong> になります。</li>
             </ul>
           </div>
