@@ -10,6 +10,7 @@ import { User } from '../types';
 import { OgiriBattleLobby } from './OgiriBattleLobby';
 import { OgiriBattleRoom } from './OgiriBattleRoom';
 import { OgiriHallOfFame } from './OgiriHallOfFame';
+import { OgiriMyHistory } from './OgiriMyHistory';
 import { OgiriPromptCard } from './OgiriPromptCard';
 import { OgiriPromptControls } from './OgiriPromptControls';
 import { OgiriResultCard } from './OgiriResultCard';
@@ -34,7 +35,7 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
   onPointsUpdate,
   onActionSuccess,
 }) => {
-  const [subTab, setSubTab] = useState<'play' | 'battle' | 'hall_of_fame'>('play');
+  const [subTab, setSubTab] = useState<'play' | 'battle' | 'hall_of_fame' | 'history'>('play');
   const [activeBattleId, setActiveBattleId] = useState<string | null>(null);
   const [selectedModeType, setSelectedModeType] = useState<OgiriTechniqueId | 'random'>('random');
   const [selectedGenre, setSelectedGenre] = useState<OgiriGenreId>('random');
@@ -223,7 +224,7 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
 
   return (
     <div className="space-y-5 animate-fade-in">
-      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-3">
         <div className="space-y-0.5">
           <h2 className="text-lg sm:text-xl font-black text-slate-900 flex items-center gap-2 flex-wrap">
             <span>🎭 大喜利道場</span>
@@ -245,11 +246,11 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-300 shrink-0">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-300 w-full lg:w-auto lg:shrink-0">
           <button
             type="button"
             onClick={() => setSubTab('play')}
-            className={`px-3 py-2 rounded-lg text-xs font-black transition-all whitespace-nowrap ${
+            className={`px-2.5 py-2 rounded-lg text-xs font-black transition-all whitespace-nowrap flex items-center justify-center gap-1 min-w-0 ${
               subTab === 'play'
                 ? 'bg-fuchsia-700 text-white keep-white shadow-sm'
                 : 'text-slate-700 hover:text-slate-900'
@@ -260,7 +261,7 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
           <button
             type="button"
             onClick={() => setSubTab('battle')}
-            className={`px-3 py-2 rounded-lg text-xs font-black transition-all whitespace-nowrap ${
+            className={`px-2.5 py-2 rounded-lg text-xs font-black transition-all whitespace-nowrap flex items-center justify-center gap-1 min-w-0 ${
               subTab === 'battle'
                 ? 'bg-indigo-700 text-white keep-white shadow-sm'
                 : 'text-slate-700 hover:text-slate-900'
@@ -271,13 +272,24 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
           <button
             type="button"
             onClick={() => setSubTab('hall_of_fame')}
-            className={`px-3 py-2 rounded-lg text-xs font-black transition-all whitespace-nowrap ${
+            className={`px-2.5 py-2 rounded-lg text-xs font-black transition-all whitespace-nowrap flex items-center justify-center gap-1 min-w-0 ${
               subTab === 'hall_of_fame'
                 ? 'bg-amber-700 text-white keep-white shadow-sm'
                 : 'text-slate-700 hover:text-slate-900'
             }`}
           >
             🏆 殿堂入り
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('history')}
+            className={`px-2.5 py-2 rounded-lg text-xs font-black transition-all whitespace-nowrap flex items-center justify-center gap-1 min-w-0 ${
+              subTab === 'history'
+                ? 'bg-slate-700 text-white keep-white shadow-sm'
+                : 'text-slate-700 hover:text-slate-900'
+            }`}
+          >
+            📜 自分の履歴
           </button>
         </div>
       </div>
@@ -288,6 +300,15 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
 
       {subTab === 'hall_of_fame' ? (
         <OgiriHallOfFame currentUser={currentUser} refreshTrigger={hofRefreshTrigger} />
+      ) : subTab === 'history' ? (
+        <OgiriMyHistory
+          currentUser={currentUser}
+          onOpenHallOfFame={() => {
+            setHofRefreshTrigger((n) => n + 1);
+            setSubTab('hall_of_fame');
+          }}
+          onPublishedHallOfFame={() => setHofRefreshTrigger((n) => n + 1)}
+        />
       ) : subTab === 'battle' ? (
         activeBattleId ? (
           <OgiriBattleRoom

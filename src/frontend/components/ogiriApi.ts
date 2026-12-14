@@ -2,6 +2,8 @@ import { API_ROUTES } from '../../shared/apiRoutes';
 import {
   OgiriAnswerResult,
   OgiriGenreId,
+  OgiriHistoryItem,
+  OgiriHistoryStats,
   OgiriPromptRecord,
   OgiriTechniqueId,
 } from '../../shared/ogiriTypes';
@@ -22,7 +24,14 @@ async function postOgiriJson<T extends { success?: boolean; error?: string }>(
     if (!res.ok) {
       const body = await res.text();
       console.error(`[${label}] failed`, res.status, body);
-      throw new Error(`${httpErrorMsg} (${res.status})`);
+      let serverMsg = '';
+      try {
+        const parsed = JSON.parse(body) as { error?: string };
+        if (parsed?.error) serverMsg = String(parsed.error);
+      } catch (e) {
+        console.warn(`[${label}] non-JSON error response`, e);
+      }
+      throw new Error(serverMsg ? `${serverMsg} (${res.status})` : `${httpErrorMsg} (${res.status})`);
     }
     const data = (await res.json()) as T;
     if (!data.success) {
@@ -126,4 +135,41 @@ export async function publishOgiriHallOfFame(answerId: string, userId: string): 
     '殿堂入りへの掲載に失敗しました',
     '殿堂入りへの掲載に失敗しました'
   );
+}
+
+export async function fetchOgiriHistory(params: {
+  userId: string;
+  sort?: 'recent' | 'score';
+  limit?: number;
+}): Promise<{ items: OgiriHistoryItem[]; stats: OgiriHistoryStats }> {
+  const qs = new URLSearchParams({
+    user_id: params.userId,
+    sort: params.sort || 'recent',
+    limit: String(params.limit || 50),
+  });
+  try {
+    const res = await fetch(`${API_ROUTES.OGIRI_HISTORY}?${qs.toString()}`);
+    if (!res.ok) {
+      const body = await res.text();
+      console.error('[OGIRI_HISTORY] failed', res.status, body);
+      throw new Error(`回答履歴の取得に失敗しました (${res.status})`);
+    }
+    const data = (await res.json()) as {
+      success?: boolean;
+      error?: string;
+      items?: OgiriHistoryItem[];
+      stats?: OgiriHistoryStats;
+    };
+    if (!data.success) {
+      console.error('[OGIRI_HISTORY] api error', data.error);
+      throw new Error(data.error || '回答履歴の取得に失敗しました');
+    }
+    return {
+      items: data.items || [],
+      stats: data.stats || { totalCount: 0, avgScore: 0, bestScore: 0, count80Plus: 0 },
+    };
+  } catch (err) {
+    console.error('[OGIRI_HISTORY] request error', err);
+    throw err instanceof Error ? err : new Error('回答履歴の取得に失敗しました');
+  }
 }
