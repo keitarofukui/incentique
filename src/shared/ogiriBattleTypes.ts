@@ -5,7 +5,7 @@ import {
   OgiriTechniqueId,
 } from './ogiriTypes';
 
-export type OgiriBattleStatus = 'open' | 'voting' | 'revealed';
+export type OgiriBattleStatus = 'open' | 'voting' | 'revealing' | 'revealed';
 
 export interface OgiriBattleParticipant {
   userId: string;

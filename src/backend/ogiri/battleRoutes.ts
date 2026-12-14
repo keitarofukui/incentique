@@ -37,7 +37,7 @@ export function registerBattleRoutes(
       if (!battle) return c.json({ success: false, error: '対決ルームが見つかりません' }, 404);
 
       const status = String(battle.status || 'open');
-      if (status === 'revealed') {
+      if (status === 'revealed' || status === 'revealing') {
         const detail = await loadBattleDetail(c.env.DB, battleId, userId);
         return c.json({ success: true, detail });
       }
@@ -60,20 +60,38 @@ export function registerBattleRoutes(
           .bind(battleId)
           .run();
       } else {
-        const modeType =
-          battle.mode_type && VALID_TECHNIQUE_SET.has(String(battle.mode_type))
-            ? (String(battle.mode_type) as OgiriTechniqueId)
-            : null;
-        await revealBattleAndAwardPoints({
-          db: c.env.DB,
-          apiKey: c.env.GEMINI_API_KEY,
-          battleId,
-          promptId: String(battle.prompt_id),
-          promptText: String(battle.prompt_text),
-          modeType,
-          logicalToday: getLogicalDate(),
-          updateStreaks,
-        });
+        // 複数端末から同時に開票ボタンを押されても先着1件だけ実行し、他端末へは「集計中(revealing)」を即返却する
+        const claimRes = await c.env.DB.prepare(
+          "UPDATE ogiri_battles SET status = 'revealing' WHERE id = ? AND status = ?"
+        )
+          .bind(battleId, status)
+          .run();
+
+        if ((claimRes.meta?.changes || 0) > 0) {
+          const modeType =
+            battle.mode_type && VALID_TECHNIQUE_SET.has(String(battle.mode_type))
+              ? (String(battle.mode_type) as OgiriTechniqueId)
+              : null;
+          try {
+            await revealBattleAndAwardPoints({
+              db: c.env.DB,
+              apiKey: c.env.GEMINI_API_KEY,
+              battleId,
+              promptId: String(battle.prompt_id),
+              promptText: String(battle.prompt_text),
+              modeType,
+              logicalToday: getLogicalDate(),
+              updateStreaks,
+            });
+          } catch (revealErr) {
+            await c.env.DB.prepare(
+              "UPDATE ogiri_battles SET status = ? WHERE id = ? AND status = 'revealing'"
+            )
+              .bind(status, battleId)
+              .run();
+            throw revealErr;
+          }
+        }
       }
 
       const detail = await loadBattleDetail(c.env.DB, battleId, userId);

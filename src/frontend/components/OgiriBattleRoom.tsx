@@ -13,7 +13,11 @@ import {
   submitOgiriBattleAnswer,
   toggleOgiriBattleReaction,
 } from './ogiriBattleApi';
-import { OgiriBattleOpenPanel, OgiriBattleVotingPanel } from './OgiriBattlePlayPanels';
+import {
+  OgiriBattleOpenPanel,
+  OgiriBattleRevealingPanel,
+  OgiriBattleVotingPanel,
+} from './OgiriBattlePlayPanels';
 import { OgiriBattleResults } from './OgiriBattleResults';
 import {
   AlertCircle,
@@ -109,7 +113,8 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
   useEffect(() => {
     if (!detail) return;
     if (detail.battle.status === 'revealed' && detail.nextBattleId) return;
-    const timer = window.setInterval(() => loadDetail(true), 4000);
+    const intervalMs = detail.battle.status === 'revealing' ? 1500 : 2000;
+    const timer = window.setInterval(() => loadDetail(true), intervalMs);
     return () => window.clearInterval(timer);
   }, [detail?.battle.status, detail?.nextBattleId, loadDetail]);
 
@@ -162,7 +167,16 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
   };
 
   const handleAdvance = async () => {
-    if (advancing) return;
+    if (advancing || !detail) return;
+    if (
+      detail.battle.status === 'open' &&
+      detail.battle.submittedCount < detail.battle.participantCount
+    ) {
+      const ok = window.confirm(
+        `まだ提出していないメンバーがいます（現在 ${detail.battle.submittedCount}/${detail.battle.participantCount}人提出）。このまま進みますか？`
+      );
+      if (!ok) return;
+    }
     setAdvancing(true);
     setErrorMsg('');
     try {
@@ -277,7 +291,7 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
           </button>
 
           <div className="flex items-center gap-2 flex-wrap">
-            {battle.status !== 'revealed' && (
+            {battle.status !== 'revealed' && battle.status !== 'revealing' && (
               <button
                 type="button"
                 onClick={() => loadDetail(false)}
@@ -287,7 +301,8 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
                 <span>状況更新</span>
               </button>
             )}
-            {battle.status !== 'revealed' && (battle.createdBy === currentUser.id || detail.isParticipant) && (
+            {(battle.status === 'open' || battle.status === 'voting') &&
+              (battle.createdBy === currentUser.id || detail.isParticipant) && (
               <button
                 type="button"
                 disabled={closing}
@@ -399,6 +414,10 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
           onToggleLaugh={handleToggleLaugh}
           onAdvance={handleAdvance}
         />
+      )}
+
+      {battle.status === 'revealing' && (
+        <OgiriBattleRevealingPanel detail={detail} />
       )}
 
       {battle.status === 'revealed' && (

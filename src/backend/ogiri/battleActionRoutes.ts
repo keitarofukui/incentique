@@ -178,6 +178,9 @@ export function registerBattleActionRoutes(
       ]);
 
       if (!battle) return c.json({ success: false, error: '対決ルームが見つかりません' }, 404);
+      if (battle.status === 'revealing') {
+        return c.json({ success: false, error: '開票・集計中のためクローズできません' }, 400);
+      }
       if (battle.status === 'revealed') {
         return c.json({ success: false, error: '開票済みの対決ルームはクローズできません' }, 400);
       }
@@ -274,6 +277,9 @@ export function registerBattleActionRoutes(
       ]);
 
       if (!battle) return c.json({ success: false, error: '対決ルームが見つかりません' }, 404);
+      if (battle.status === 'revealing') {
+        return c.json({ success: false, error: '開票・集計中のためクローズできません' }, 400);
+      }
       if (battle.status === 'revealed') {
         return c.json({ success: false, error: '開票済みの対決ルームはクローズできません' }, 400);
       }

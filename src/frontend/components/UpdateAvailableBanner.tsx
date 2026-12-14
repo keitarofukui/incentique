@@ -61,10 +61,12 @@ export const UpdateAvailableBanner: React.FC = () => {
     const onVisible = () => {
       if (document.visibilityState === 'visible') check();
     };
+    const timerId = window.setInterval(onVisible, 60_000);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
 
     return () => {
+      window.clearInterval(timerId);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
     };

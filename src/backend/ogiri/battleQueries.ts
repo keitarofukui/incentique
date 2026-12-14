@@ -111,8 +111,8 @@ export async function loadBattleDetail(
     }
   }
 
-  // ネタバレ防止: open中は他人の回答・点数を一切返さない
-  if (status === 'open') {
+  // ネタバレ防止: open・集計中(revealing)は他人の回答・点数を一切返さない
+  if (status === 'open' || status === 'revealing') {
     return {
       battle, isParticipant, hasSubmitted, myAnswerText,
       votingEntries: [], revealedEntries: [], aiSummary: '',
@@ -198,8 +198,8 @@ export function registerBattleQueryRoutes(
            FROM ogiri_battles b
            JOIN ogiri_prompts p ON b.prompt_id = p.id
            JOIN users u ON b.created_by = u.id
-           WHERE b.status IN ('open', 'voting')
-             AND (b.status = 'voting' OR EXISTS (SELECT 1 FROM ogiri_battle_participants bp WHERE bp.battle_id = b.id))
+           WHERE b.status IN ('open', 'voting', 'revealing')
+             AND (b.status IN ('voting', 'revealing') OR EXISTS (SELECT 1 FROM ogiri_battle_participants bp WHERE bp.battle_id = b.id))
            ORDER BY b.created_at DESC
            LIMIT 20`
         ).all<Record<string, unknown>>(),

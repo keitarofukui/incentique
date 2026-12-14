@@ -207,7 +207,7 @@ export async function revealBattleAndAwardPoints(params: {
      SET status = 'revealed',
          ai_summary = CASE WHEN ai_summary = '' THEN ? ELSE ai_summary END,
          revealed_at = COALESCE(revealed_at, datetime('now'))
-     WHERE id = ? AND status IN ('open', 'voting')`
+     WHERE id = ? AND status IN ('open', 'voting', 'revealing')`
   )
     .bind(aiSummary, battleId)
     .run();

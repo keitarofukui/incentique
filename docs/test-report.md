@@ -1,9 +1,9 @@
 # テスト & QA検証レポート: 大喜利追加に伴うシステム全体の整合性修正
 
 - 作成日時: 2026-12-14 19:25
-- 更新日時: 2026-12-14 20:04（同じメンバー次戦同期ロック・合流UI実装）
+- 更新日時: 2026-12-14 20:13（全員同期「開票・集計中」表示・同時advance排他・2秒ポーリング・自動更新検知）
 - 対象リポジトリ/ブランチ: game / main
-- 対象コミット: 2198c9f（＋リマッチ同期ロック実装一式）
+- 対象コミット: be440db（＋リアルタイム同期強化実装一式）
 - トピック: ogiri-system-consistency
 - 上流 Artifact: docs/test-report-ogiri-battle.md（対象コミット: d06ef02）
 - トラック: ミドル
@@ -14,6 +14,7 @@
 - **改訂履歴**: 2026-12-14 19:32 大喜利の日次上限（89点以下 50pt）を撤廃（`OGIRI_RULES.DAILY_UNDER_90_CAP = 0`）し、既存 80 点回答分の +20pt 補填および再デプロイ検証を追記（`[EV-6]`）。
 - **改訂履歴**: 2026-12-14 19:38 スマホ対決提出時の入力リセットバグ修正（`App.tsx` タッチ `useRef` 化・`OgiriBattleRoom` コールバック安定化＆ポーリングエラー保持）および対決ルームクローズ機能（`DELETE /api/ogiri/battles/:id`＋ロビー/ルームUI）の検証を追記（`[EV-7]`）。
 - **改訂履歴**: 2026-12-14 20:04 「同じメンバーで次の1問！」重複生成防止・全員同一ルーム合流機能（`0007_ogiri_battle_rematch.sql`＋`POST /api/ogiri/battles/:id/rematch` 原子ロック＋他メンバー押下時ロック/合流ボタン）の検証を追記（`[EV-8]`）。
+- **改訂履歴**: 2026-12-14 20:13 全員同期「開票・集計中（`revealing`）」アニメ表示・同時 `advance` 原子ロック・1.5〜2秒ポーリング・未提出メンバー確認・`UpdateAvailableBanner` 60秒定期更新チェックの検証を追記（`[EV-9]`）。
 
 ## 2. 判定サマリー
 | AC | 受け入れ基準 | 判定 | 根拠 |
@@ -133,3 +134,19 @@ BROWSER_E2E_CLEANUP -> DELETE temp user 200, remote D1 test rows 0
 - **観測:** 次戦ボタンを押した後は作成済みルームが 1 件のみ生成され、元ルームのボタン表示が緑色 `👉 次の1問へ合流する！（作成済み）` へ切り替わり、押下時は新規生成せず最初に作成された同一ルーム・同一お題へそのまま合流した。
 - **Console:** エラー 0 件。
 【実測】`[EV-8]` `0007` マイグレーション適用、同時押下 `Promise.all` 排他制御、および実ブラウザ合流動作を確認した。
+
+## 11. 改訂追記：全員同期「開票・集計中」表示・同時advance排他・自動更新チェック（2026-12-14 20:13）
+### [EV-9] 鮮度確認・ビルド/デプロイ・同時advance排他・実ブラウザフルフロー検証
+```text
+$ git diff d06ef02..HEAD --stat
+ 30 files changed, 1087 insertions(+), 201 deletions(-)
+npx tsc --noEmit -> 0 errors
+npm run deploy -> Current Version ID: f561461a-f5b3-4e39-bb38-ff1ac0a754e6
+HEAD check -> HTTP_HOME:200
+CONCURRENT_ADVANCE (Promise.all A/B on voting): A={200, status:'revealed', revLen:2}, B={200, status:'revealing', revLen:0}, OGIRI_LOG_COUNTS={a:1, b:1}, CLEANUP_AB_DONE
+BROWSER_E2E_CLEANUP -> DELETE temp user 200, remote D1 test rows 0
+```
+- **操作:** 一時テストユーザーのみで対決ルーム作成→回答入力・提出→`🥁 匿名お披露目へ進む！`→`🎉 作者＆AI採点を一斉発表！`→`🔥 同じメンバーで次の1問！`→`ロビーへ` の一連フローを実ブラウザで操作し、終了後一時ユーザーを API で完全削除した。
+- **観測:** 提出・匿名お披露目・一斉発表（AI総評＋スコア＋残高更新）・次戦遷移・ロビー表示まで全工程が破綻なく動作し、同時 `advance` 時は先着のみ開票・後着はネタバレなしの `revealing` 状態で二重付与なし（各ユーザー 1 件）を確認した。
+- **Console:** エラー 0 件。
+【実測】`[EV-9]` `revealing` 中間状態・同時 `advance` 原子ロック・フルフロー動作を確認した。

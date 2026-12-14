@@ -251,12 +251,18 @@ export const OgiriBattleLobby: React.FC<OgiriBattleLobbyProps> = ({
                     <div className="flex items-center justify-between gap-2 flex-wrap">
                       <span
                         className={`px-2 py-0.5 rounded-full text-[11px] font-black border ${
-                          b.status === 'voting'
+                          b.status === 'revealing'
+                            ? 'bg-fuchsia-100 text-fuchsia-900 border-fuchsia-300'
+                            : b.status === 'voting'
                             ? 'bg-amber-100 text-amber-900 border-amber-300'
                             : 'bg-emerald-100 text-emerald-900 border-emerald-300'
                         }`}
                       >
-                        {b.status === 'voting' ? '😂 匿名投票中' : '🟢 回答受付中'}
+                        {b.status === 'revealing'
+                          ? '🥁 開票・集計中...'
+                          : b.status === 'voting'
+                          ? '😂 匿名投票中'
+                          : '🟢 回答受付中'}
                       </span>
                       <span className="text-[11px] font-bold text-slate-600">
                         {b.creatorAvatar} {b.creatorName} が作成
@@ -324,7 +330,7 @@ export const OgiriBattleLobby: React.FC<OgiriBattleLobbyProps> = ({
                         </>
                       )}
                     </button>
-                    {(b.createdBy === currentUser.id || joined) && (
+                    {(b.createdBy === currentUser.id || joined) && b.status !== 'revealing' && (
                       <button
                         type="button"
                         disabled={closingId === b.battleId}

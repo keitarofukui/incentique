@@ -1,6 +1,6 @@
 import React from 'react';
 import { OgiriBattleDetail } from '../../shared/ogiriBattleTypes';
-import { CheckCircle2, Laugh, Send, Sparkles, UserPlus } from 'lucide-react';
+import { CheckCircle2, Laugh, Loader2, Send, Sparkles, UserPlus } from 'lucide-react';
 
 interface OpenPhaseProps {
   detail: OgiriBattleDetail;
@@ -197,6 +197,40 @@ export const OgiriBattleVotingPanel: React.FC<VotingPhaseProps> = ({
         <Sparkles className="w-4 h-4" />
         <span>{advancing ? 'AI司会が集計中...' : '🎉 作者＆AI採点を一斉発表！'}</span>
       </button>
+    </div>
+  </div>
+);
+
+export const OgiriBattleRevealingPanel: React.FC<{ detail: OgiriBattleDetail }> = ({
+  detail,
+}) => (
+  <div className="bg-gradient-to-br from-fuchsia-50 via-white to-indigo-50 border-2 border-fuchsia-300 rounded-2xl p-6 sm:p-8 shadow-sm text-center space-y-4">
+    <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-fuchsia-100 border border-fuchsia-300 text-fuchsia-700 animate-pulse mx-auto">
+      <Loader2 className="w-8 h-8 animate-spin" />
+    </div>
+    <div className="space-y-1.5">
+      <h4 className="text-lg sm:text-xl font-black text-fuchsia-900">
+        🥁✨ ただいま開票・AI司会が集計中…
+      </h4>
+      <p className="text-xs sm:text-sm font-bold text-slate-700 max-w-md mx-auto leading-relaxed">
+        誰かが開票ボタンを押しました！AI司会の総評とみんなのスコアをまとめて準備しています。まもなく全員の画面に結果が発表されます…
+      </p>
+    </div>
+    <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+      {detail.battle.participants.map((p) => (
+        <span
+          key={p.userId}
+          className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-xl text-xs font-bold border ${
+            p.hasSubmitted
+              ? 'bg-emerald-50 text-emerald-900 border-emerald-300'
+              : 'bg-slate-50 text-slate-600 border-slate-200'
+          }`}
+        >
+          <span>{p.userAvatar}</span>
+          <span>{p.userName}</span>
+          <span>{p.hasSubmitted ? '✅' : '—'}</span>
+        </span>
+      ))}
     </div>
   </div>
 );
