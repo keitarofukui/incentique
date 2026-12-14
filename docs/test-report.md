@@ -32,7 +32,7 @@ $ npx wrangler d1 execute quest-db --remote --command="PRAGMA table_info(ogiri_p
 ```
 
 ## 3. 10 回答キャリブレーションテスト（`gemini-3.8-flash`）
-### [EV-2] `$ node scripts/test_ogiri_calibration.mjs` 実測結果
+### [EV-2] `$ node tools/test_ogiri_calibration.mjs` 実測結果
 - モデル: `gemini-3.8-flash`（`temperature: 0.25`, `thinkingLevel: MEDIUM`）
 - **平均点: 58.5 点**（基準: 55〜65 点）
 - **80 点以上件数: 1 件**（#7 = 80 点、基準: 1〜2 件）
