@@ -60,6 +60,7 @@ export const PersonalStreakCard: React.FC<PersonalStreakCardProps> = ({
     let count = 0;
     const catMap: { [key: string]: boolean } = {
       quiz: false,
+      ogiri: false,
       training: false,
       housework: false,
       eat_rice: false,
@@ -68,10 +69,11 @@ export const PersonalStreakCard: React.FC<PersonalStreakCardProps> = ({
 
     if (userSummary && userSummary.todayCategories) {
       catMap.quiz = !!userSummary.todayCategories.quiz || !!userSummary.todayCategories.study;
+      catMap.ogiri = !!userSummary.todayCategories.ogiri;
       catMap.training = !!userSummary.todayCategories.training;
       catMap.housework = !!userSummary.todayCategories.housework;
       catMap.eat_rice = !!userSummary.todayCategories.eat_rice || !!userSummary.todayCategories.eat_meat;
-      catMap.input = !!userSummary.todayCategories.input_book || !!userSummary.todayCategories.input_manga || !!userSummary.todayCategories.input_movie;
+      catMap.input = !!userSummary.todayCategories.input_book || !!userSummary.todayCategories.input_manga || !!userSummary.todayCategories.input_movie || !!userSummary.todayCategories.input_drama;
     }
 
     actionLogs.forEach((log) => {
@@ -92,6 +94,7 @@ export const PersonalStreakCard: React.FC<PersonalStreakCardProps> = ({
 
         if (!userSummary) {
           if (cat === 'quiz' || cat === 'study') catMap.quiz = true;
+          if (cat === 'ogiri') catMap.ogiri = true;
           if (cat === 'training') catMap.training = true;
           if (cat === 'housework') catMap.housework = true;
           if (cat === 'eat_rice' || cat === 'eat_meat') catMap.eat_rice = true;
@@ -117,14 +120,16 @@ export const PersonalStreakCard: React.FC<PersonalStreakCardProps> = ({
 
   const categories = [
     { key: 'quiz', label: 'クイズ/勉強', icon: '🧠', done: categoryStatus.quiz },
+    { key: 'ogiri', label: '大喜利', icon: '🎭', done: categoryStatus.ogiri },
     { key: 'input', label: 'インプット', icon: '📖', done: categoryStatus.input },
     { key: 'training', label: '運動', icon: '💪', done: categoryStatus.training },
     { key: 'housework', label: '家事', icon: '🧹', done: categoryStatus.housework },
     { key: 'eat_rice', label: '食事/水分', icon: '🍚', done: categoryStatus.eat_rice },
   ];
 
+  const allCategoryPoints = Number.isFinite(rulePoints.bonus_all_category) ? rulePoints.bonus_all_category : 100;
   const completedCategoriesCount = categories.filter((c) => c.done).length;
-  const allCategoryAwarded = completedCategoriesCount === 5;
+  const allCategoryAwarded = currentUser.last_all_category_date === todayStr || completedCategoriesCount === categories.length;
   const missingCategories = categories.filter((c) => !c.done);
 
   // DB確定の連続日数（最終活動日から2日以上経過している場合は失効して0日として動的補正）
@@ -415,42 +420,46 @@ export const PersonalStreakCard: React.FC<PersonalStreakCardProps> = ({
         </div>
       )}
 
-      {/* 全カテゴリ制覇（1行コンパクト＋タップで即遷移） */}
-      <div className={`p-2.5 rounded-xl border space-y-2 transition-all ${
-        allCategoryAwarded ? 'bg-emerald-950/40 border-emerald-500/40' : 'bg-slate-900/80 border-slate-800'
-      }`}>
-        <div className="flex items-center justify-between text-[11px]">
-          <span className="font-black text-white">👑 本日全制覇ボーナス</span>
-          <span className={`font-bold px-2 py-0.5 rounded-full border ${
-            allCategoryAwarded
-              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
-              : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
-          }`}>
-            {allCategoryAwarded ? '🏆 達成!' : `${completedCategoriesCount}/${categories.length} タップで挑戦`}
-          </span>
-        </div>
+      {/* 全カテゴリ制覇（コンパクト6カテゴリ＋タップで即遷移） */}
+      {allCategoryPoints > 0 && (
+        <div className={`p-2.5 rounded-xl border space-y-2 transition-all ${
+          allCategoryAwarded ? 'bg-emerald-950/40 border-emerald-500/40' : 'bg-slate-900/80 border-slate-800'
+        }`}>
+          <div className="flex items-center justify-between text-[11px] gap-2">
+            <span className="font-black text-white">
+              👑 本日全6制覇ボーナス <span className="font-mono text-amber-300">(+{allCategoryPoints.toLocaleString()}pt)</span>
+            </span>
+            <span className={`font-bold px-2 py-0.5 rounded-full border shrink-0 ${
+              allCategoryAwarded
+                ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                : 'bg-indigo-500/20 text-indigo-300 border-indigo-500/40'
+            }`}>
+              {allCategoryAwarded ? '🏆 達成!' : `${completedCategoriesCount}/${categories.length} タップで挑戦`}
+            </span>
+          </div>
 
-        <div className="grid grid-cols-5 gap-1">
-          {categories.map((c) => {
-            const targetTab = c.key === 'input' ? 'input_book' : c.key;
-            return (
-              <button
-                key={c.key}
-                onClick={() => onNavigate(targetTab)}
-                className={`py-1.5 px-1 rounded-lg border flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition-all ${
-                  c.done
-                    ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-200'
-                    : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-cyan-500/40 hover:text-white'
-                }`}
-              >
-                <span className="text-sm leading-none">{c.icon}</span>
-                <span className="truncate w-full text-center leading-tight">{c.label.split('/')[0]}</span>
-                <span className="text-[9px] leading-none">{c.done ? '✅' : '挑戦'}</span>
-              </button>
-            );
-          })}
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+            {categories.map((c) => {
+              const targetTab = c.key === 'input' ? 'input_book' : c.key;
+              return (
+                <button
+                  key={c.key}
+                  onClick={() => onNavigate(targetTab)}
+                  className={`py-1.5 px-1 rounded-lg border flex flex-col items-center justify-center gap-0.5 text-[10px] font-bold transition-all ${
+                    c.done
+                      ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-200'
+                      : 'bg-slate-950/60 border-slate-800 text-slate-400 hover:border-cyan-500/40 hover:text-white'
+                  }`}
+                >
+                  <span className="text-sm leading-none">{c.icon}</span>
+                  <span className="truncate w-full text-center leading-tight">{c.label.split('/')[0]}</span>
+                  <span className="text-[9px] leading-none">{c.done ? '✅' : '挑戦'}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

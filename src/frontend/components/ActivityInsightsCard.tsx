@@ -24,6 +24,7 @@ const ACTION_CANDIDATES: Array<{ group: InsightCategoryItem['group']; label: str
   { group: 'housework', label: '家事', tab: 'housework' },
   { group: 'input', label: 'インプット', tab: 'input_book' },
   { group: 'quiz', label: 'クイズ・勉強', tab: 'quiz' },
+  { group: 'ogiri', label: '大喜利', tab: 'ogiri' },
   { group: 'meal', label: '食事', tab: 'eat_rice' },
 ];
 
@@ -204,6 +205,7 @@ export const ActivityInsightsCard: React.FC<ActivityInsightsCardProps> = ({
               { id: 'all', label: 'すべて' },
               { id: 'training', label: '💪 運動' },
               { id: 'housework', label: '🧹 家事' },
+              { id: 'ogiri', label: '🎭 大喜利' },
               { id: 'input', label: '📚 インプット' },
               { id: 'meal', label: '🍚 食事' },
             ].map((f) => (
@@ -225,7 +227,19 @@ export const ActivityInsightsCard: React.FC<ActivityInsightsCardProps> = ({
             <div className="text-center py-6 space-y-2">
               <p className="text-xs text-slate-400">該当する種目の記録がまだありません。</p>
               <button
-                onClick={() => onNavigate(activityFilter === 'housework' ? 'housework' : activityFilter === 'input' ? 'input_book' : 'training')}
+                onClick={() =>
+                  onNavigate(
+                    activityFilter === 'housework'
+                      ? 'housework'
+                      : activityFilter === 'ogiri'
+                      ? 'ogiri'
+                      : activityFilter === 'input'
+                      ? 'input_book'
+                      : activityFilter === 'meal'
+                      ? 'eat_rice'
+                      : 'training'
+                  )
+                }
                 className="px-4 py-1.5 rounded-lg bg-slate-800 text-cyan-300 text-xs font-bold"
               >
                 記録をつけに行く →
@@ -316,7 +330,7 @@ export const ActivityInsightsCard: React.FC<ActivityInsightsCardProps> = ({
                   ))}
                 </div>
                 <div className="p-2.5 rounded-xl bg-slate-900/80 border border-amber-500/30 flex items-center justify-between gap-2 text-xs">
-                  <span className="text-amber-200">💡 1日1pt（クイズ1問正解など）で失効タイマーをリセットできます！</span>
+                  <span className="text-amber-200">💡 1日1pt（クイズ1問正解・大喜利1答など）で失効タイマーをリセットできます！</span>
                   <button
                     onClick={() => onNavigate('quiz')}
                     className="px-3 py-1 rounded-lg bg-amber-500 text-slate-950 font-black shrink-0"

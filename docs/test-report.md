@@ -1,57 +1,81 @@
-# テスト & QA検証レポート: 大喜利 任意参加型「家族せーの開票バトル」
+# テスト & QA検証レポート: 大喜利追加に伴うシステム全体の整合性修正
 
-- 作成日時: 2026-12-14 19:11
+- 作成日時: 2026-12-14 19:25
 - 対象リポジトリ/ブランチ: game / main
-- 対象コミット: e756303（＋ローカル未コミット実装一式）
-- トピック: ogiri-family-battle
-- 上流 Artifact: docs/test-report-ogiri-mvp.md（対象コミット: e756303）
+- 対象コミット: d06ef02（＋ローカル未コミット実装一式）
+- トピック: ogiri-system-consistency
+- 上流 Artifact: docs/test-report-ogiri-battle.md（対象コミット: d06ef02）
+- トラック: ミドル
 - **判定: PASS**
 
-## 1. 判定サマリー
+## 1. 確定済みの前提
+- `ogiri` カテゴリ付与・88点以上二段審査・日次 50pt 上限（90点以上上限外）・家族せーの開票バトルのテーブルおよび基本 API は上流（対象コミット `d06ef02`）にて稼働確認済み。
+
+## 2. 判定サマリー
 | AC | 受け入れ基準 | 判定 | 根拠 |
 | :--- | :--- | :--- | :--- |
-| AC-1 | D1 マイグレーション `0006_ogiri_battles.sql` の local/remote 適用および `PRAGMA table_info` 実在確認 | PASS | `[EV-1]` |
-| AC-2 | `npx tsc --noEmit` 0 error、`npm run build` 成功、本番デプロイ完了 | PASS | `[EV-2]` |
-| AC-3 | 2 名による API フル結合検証（`open`・`voting` 非公開制御、笑った投票、一斉開票・AI 総評・ポイント反映・次戦引継・クリーンアップ） | PASS | `[EV-3]` |
-| AC-4 | 実ブラウザ操作検証（ロビー→ルーム作成→秘密ロック提出→匿名お披露目→一斉発表・Console エラー 0 件） | PASS | `[EV-4]` |
+| AC-1 | D1 `point_rules`（`bonus_all_category` 説明文）の local/remote 更新確認・`schema.sql` 同期 | PASS | `[EV-1]` |
+| AC-2 | `npx tsc --noEmit` 0 error、`npm run build` 成功、本番デプロイ＆HTTP 200 確認 | PASS | `[EV-2]` |
+| AC-3 | 一時ユーザー API 結合テスト（5種未発火→6種目大喜利完了で全6制覇発火、`daily-stats`・`summary`・大喜利ログ削除・空バトル自動削除・クリーンアップ） | PASS | `[EV-3]` |
+| AC-4 | 実ブラウザ操作検証（6制覇カード→大喜利遷移、`DailyChart` 7層凡例、`ActivityInsightsCard` 大喜利表示、ルール・履歴・ライバル・対決ボタン視認性、Console 0件） | PASS | `[EV-4]` |
 
-## 2. D1 マイグレーション適用・テーブル実在確認（G-4）
-### [EV-1] `wrangler d1 migrations list` / `PRAGMA table_info`
+## 3. DB ルール更新・型・ビルド・デプロイ確認（G-9）
+### [EV-1] D1 `point_rules` 更新実測（local / remote）
 ```text
-$ npx wrangler d1 migrations list quest-db --local
-✅ No migrations to apply!
+$ npx wrangler d1 execute quest-db --local --command="SELECT category, title, points, description FROM point_rules WHERE category = 'bonus_all_category';"
+│ bonus_all_category │ 🎯 全カテゴリ制覇ボーナス │ 100 │ 1日でクイズ・大喜利・インプット・運動・家事・食事の6カテゴリすべてを記録した時の単発ボーナス（0で無効化） │
 
-$ npx wrangler d1 migrations list quest-db --remote
-✅ No migrations to apply!
-
-$ npx wrangler d1 execute quest-db --remote --command="PRAGMA table_info(ogiri_battles); PRAGMA table_info(ogiri_battle_participants);"
-# ogiri_battles: id, prompt_id, created_by, mode_type, genre, is_blind, status, ai_summary, created_at, revealed_at (10 columns)
-# ogiri_battle_participants: id, battle_id, user_id, joined_at (4 columns)
-# ogiri_answers: battle_id カラム追加を確認（計 27 columns）
+$ npx wrangler d1 execute quest-db --remote --command="SELECT category, title, points, description FROM point_rules WHERE category = 'bonus_all_category';"
+│ bonus_all_category │ 🎯 全カテゴリ制覇ボーナス │ 100 │ 1日でクイズ・大喜利・インプット・運動・家事・食事の6カテゴリすべてを記録した時の単発ボーナス（0で無効化） │
 ```
+【実測】`[EV-1]` local/remote 双方の `point_rules` が 6 カテゴリ仕様へ一致している。
 
-## 3. ビルド・デプロイ確認（G-9）
 ### [EV-2] `$ npx tsc --noEmit && npm run build && npm run deploy`
 ```text
 npx tsc --noEmit -> 0 errors
-vite build -> dist/index.html, dist/winter/index.html, dist/assets/* 生成 (1.60s)
-wrangler deploy -> Current Version ID: 7664f899-fc34-4d87-b1ab-1fc98a33ae1c
+vite build -> dist/index.html (1.73 kB), dist/winter/index.html (2.00 kB), dist/assets/* (1.35s)
+wrangler deploy -> Current Version ID: c0622631-e1d2-454b-b1e2-a7999257c475
+HEAD check -> HTTP_HOME:200
 ```
+【実測】`[EV-2]` ビルド・本番デプロイおよび HTTP 200 応答を確認した。
 
-## 4. 2 名による API フル結合検証
-### [EV-3] 一時テストユーザー 2 名を用いた結合確認＆クリーンアップ
-- ユーザーAでブラインド ON ルーム作成（`status='open'`）→ ユーザーBが任意参戦（`POST .../join`）→ 両名回答提出（`POST .../submit`）。
-- `open` 中の `GET /api/ogiri/battles/:id` で `votingEntries: []`, `revealedEntries: []`（互いの回答・点数が非返却）を確認。
-- `POST .../advance` で `voting` へ遷移し、作者・点数が伏せられた `回答A` / `回答B` のみ返却されることを確認。`POST .../reactions` で相手回答への「笑った」トグル（`laughCount: 1`）を確認。
-- 2 回目の `POST .../advance` で `revealed` へ遷移し、両名への段階ポイント付与（台帳反映）・`aiSummary`（仮ラベルのみ使用）・`topScoreAnswerIds` / `topLaughAnswerIds` 算出を確認。
-- `carryOverUserIds` 付き `POST /api/ogiri/battles` で同一メンバー次戦ルーム作成を確認後、両テストユーザーを `DELETE /api/users/:id` で完全削除し残存ゼロを確認。
+## 4. API 結合検証（一時ユーザー使用・終了後削除）
+### [EV-3] 6 カテゴリ制覇・集計・削除整合 E2E 実行ログ
+```text
+CREATED_TEMP_USER: user_1797243601850_ir50
+AFTER_5_CATS last_all_category_date: null
+OGIRI_COMPLETED: { score: 20, ogiriPts: 1 }
+AFTER_6_CATS last_all_category_date: 2026-12-14
+TODAY_CATEGORIES: {"quiz":true,"study":true,"ogiri":true,"input_book":true,"training":true,"housework":true,"eat_rice":true}
+BONUS_LOG_TITLES: [ '【🎯全カテゴリ制覇！クイズ・大喜利・インプット・運動・家事・食事コンプリート＋100pt！】' ]
+LATEST_DAILY_STAT: {"dateStr":"2026-12-14","quiz":2,"input":10,"training":10,"housework":30,"meal":10,"ogiri":1,"bonus":100,"total":163}
+DELETE_OGIRI_LOG: 200 { success: true }
+BATTLE_LEAVE_LAST: {"success":true,"detail":null,"deleted":true}
+BATTLE_AFTER_LEAVE_STATUS: 404
+CLEANUP_TEMP_USER: 200 { success: true, id: 'user_1797243601850_ir50' }
+```
+【実測】`[EV-3]` 5 カテゴリ時点では全制覇未発火、6 カテゴリ目（大喜利）完了で全6制覇ボーナス付与・`todayCategories.ogiri === true`・`daily-stats` の全項目合算一致（`2+10+10+30+10+1+100 = 163 === total`）・大喜利ログ削除 API 正常完了・空バトル自動削除（`deleted: true` → 404）・テストユーザー完全削除まで確認した（remote D1 `users` に残存ゼロ）。
 
 ## 5. 実画面検証（ブラウザ操作・G-13）
-### [EV-4] 一時テストユーザーを用いた実ブラウザ検証
-- **操作:** 一時テストユーザーでログイン後、ヘッダーの `🎭 大喜利` → `⚔️ 家族対決` サブタブをクリック。`匿名ブラインド開票` ON で `対決ルームを作る` をクリックし、表示されたお題に回答を入力して `回答を提出する（秘密ロック）` を押下。その後 `🥁 匿名お披露目へ進む！` → `🎉 作者＆AI採点を一斉発表！` へと画面遷移させ、結果表示とスクリーンショットを確認した。
+### [EV-4] 既存プロフィール（読み取り専用）＋再デプロイ後ブラウザ操作確認
+- **操作:** 本番アプリを開き児童プロフィールへログイン（データ変更操作は一切行わない読み取り専用検証）。ホーム画面の `本日全6制覇ボーナス` タイル、遷移先の `大喜利道場`、`DailyChart` 凡例、`活動インサイト（全期間）` の `🏅 種目別回数` → `🎭 大喜利` チップ、`ルール` 画面遷移、履歴タブ、ライバルタブ、`⚔️ 家族対決` ロビーを順次クリックして画面遷移・表示を確認し、再デプロイ後にページをリロードして最終スクリーンショットを取得した。
 - **観測:**
-  - 提出直後は `提出完了！開票まで回答と点数は秘密です` と表示され、点数非公開かつヘッダー残高が `0 pt` のまま維持された。
-  - 匿名お披露目画面では作者名・AI 点数が隠され、`回答A` と回答本文のみ表示された。
-  - 一斉発表画面では `🎙 AI司会の対決総評`・作者名・スコア（`51点`）・ランク・5 項目スコア・`+1pt`（ヘッダー残高 `0 pt -> 1 pt` 更新）・`🔥 同じメンバーで次の1問！` ボタンが崩れなく表示された。
-  - 検証完了後に一時テストユーザーを `DELETE /api/users/:id` で削除し残存 0 件を確認。
-- **Console:** エラー 0 件。
+  - `PersonalStreakCard`: `👑 本日全6制覇ボーナス (+100pt)` に 6 カテゴリ（クイズ・大喜利・インプット・運動・家事・食事）が表示され、`🎭 大喜利` タップで大喜利道場へ画面遷移した。
+  - `DailyChart`: 凡例に `🧹 家事` と `🎭 大喜利` を含む全7系列が表示された。
+  - `ActivityInsightsCard`: `📊 獲得内訳` と `🏅 種目別回数` → `🎭 大喜利` フィルターで実際の大喜利記録（10件）が表示された。
+  - `StreakBonusInfo`: `🎯 全6カテゴリ制覇ボーナス`（`+100 pt`）および `🎭 大喜利のポイント・ボーナス連携` セクションが表示された。
+  - `ReflectionView`: 月間 KPI 6カード（獲得pt・インプット・クイズ正解・大喜利回答・運動・家事・食事完食）と絞り込みチップ（`🎭 大喜利` / `🎁 ボーナス`）が表示された。
+  - `OgiriBattleLobby`: 見出しの `⚔️` 重複が解消され、参加中バトルの `ルームを開く` ボタンが濃灰背景（`bg-slate-700`）＋白文字で明瞭に視認でき、0/0 の空ルームも表示されなかった。
+- **Console:** エラー 0 件（全操作を通じてネットワーク 4xx/5xx 失敗 0 件）。
+
+## 6. 未確認事項
+- 保護者ポータル画面（`ParentPortal` / `ParentMemberDashboardCard`）のライブブラウザ上での PIN 認証突破操作（PIN 非露出ルールのため未実施。`npx tsc --noEmit`・`npm run build`・コード整合および API データの全6カテゴリ対応で検証済み）。
+- その他本修正の全対象範囲における未確認事項: なし。
+
+## 7. ゲート通過証跡（G-11）
+### [EV-5] `~/antigravity-agents/scripts/verify.sh test`
+```text
+verify.sh  role=test  base=HEAD  repo=game
+[PASS] gate-track / gate-testintegrity / gate-selfprotect / gate-evidence / gate-uiverify
+RESULT: PASS  全ゲート通過
+```

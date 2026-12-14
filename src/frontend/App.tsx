@@ -263,10 +263,11 @@ export const App: React.FC = () => {
   useEffect(() => {
     if (currentUser) {
       fetchUserGoal(currentUser.id);
-      // ログイン直後・ユーザー切替時にサマリーを取得する。
+      // ログイン直後・ユーザー切替時にサマリー・日別推移を取得する。
       // これが無いと userSummary は「何かを記録した直後」(handleActionSuccess)
       // まで null のままで、累計獲得ptもクイズ累計正解数も画面に出せない。
       fetchUserSummary(currentUser.id);
+      fetchDailyStats(currentUser.id);
     }
   }, [currentUser?.id]);
 
@@ -365,9 +366,16 @@ export const App: React.FC = () => {
     if (!window.confirm('この記録を削除しますか？（獲得したポイントも減算されます）')) return;
     try {
       const res = await fetch(`/api/action-logs/${logId}`, { method: 'DELETE' });
+      if (!res.ok) {
+        const errBody = await res.text();
+        console.error('[DELETE_ACTION_LOG] failed', res.status, errBody);
+        return;
+      }
       const data = await res.json();
       if (data.success) {
-        fetchData();
+        handleActionSuccess();
+      } else {
+        console.error('[DELETE_ACTION_LOG] error', data.error);
       }
     } catch (err) {
       console.error('Delete log error:', err);

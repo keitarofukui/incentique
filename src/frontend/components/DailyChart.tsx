@@ -136,6 +136,7 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
       quiz: number;
       input: number;
       training: number;
+      housework: number;
       meal: number;
       ogiri: number;
       bonus: number;
@@ -148,7 +149,7 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
       d.setDate(d.getDate() - i);
       const dateStr = toLocalDateStr(d);
       const label = `${d.getMonth() + 1}/${d.getDate()}`;
-      arr.push({ dateStr, label, quiz: 0, input: 0, training: 0, meal: 0, ogiri: 0, bonus: 0, total: 0 });
+      arr.push({ dateStr, label, quiz: 0, input: 0, training: 0, housework: 0, meal: 0, ogiri: 0, bonus: 0, total: 0 });
     }
 
     if (dailyStats && dailyStats.length > 0) {
@@ -158,6 +159,7 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
           dayObj.quiz = stat.quiz;
           dayObj.input = stat.input;
           dayObj.training = stat.training;
+          dayObj.housework = stat.housework || 0;
           dayObj.meal = stat.meal;
           dayObj.ogiri = stat.ogiri || 0;
           dayObj.bonus = stat.bonus;
@@ -178,6 +180,8 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
             dayObj.input += pts;
           } else if (cat === 'training') {
             dayObj.training += pts;
+          } else if (cat === 'housework') {
+            dayObj.housework += pts;
           } else if (cat === 'eat_rice' || cat === 'eat_meat') {
             dayObj.meal += pts;
           } else if (cat === 'ogiri') {
@@ -233,6 +237,7 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
       const hQuiz = (d.quiz / maxPoints) * usableHeight;
       const hInput = (d.input / maxPoints) * usableHeight;
       const hTraining = (d.training / maxPoints) * usableHeight;
+      const hHousework = (d.housework / maxPoints) * usableHeight;
       const hMeal = (d.meal / maxPoints) * usableHeight;
       const hOgiri = (d.ogiri / maxPoints) * usableHeight;
       const hBonus = (d.bonus / maxPoints) * usableHeight;
@@ -241,7 +246,8 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
       const yQuiz = yBase - hQuiz;
       const yInput = yQuiz - hInput;
       const yTraining = yInput - hTraining;
-      const yMeal = yTraining - hMeal;
+      const yHousework = yTraining - hHousework;
+      const yMeal = yHousework - hMeal;
       const yOgiri = yMeal - hOgiri;
       const yBonus = yOgiri - hBonus; // Top-most Y for total
 
@@ -251,6 +257,7 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
         yQuiz,
         yInput,
         yTraining,
+        yHousework,
         yMeal,
         yOgiri,
         yBonus,
@@ -275,8 +282,8 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
 
   // Build SVG path for a stacked area layer defined by upper Y and lower Y values
   const buildStackedAreaD = (
-    upperKey: 'yQuiz' | 'yInput' | 'yTraining' | 'yMeal' | 'yOgiri' | 'yBonus',
-    lowerKey: 'yBase' | 'yQuiz' | 'yInput' | 'yTraining' | 'yMeal' | 'yOgiri'
+    upperKey: 'yQuiz' | 'yInput' | 'yTraining' | 'yHousework' | 'yMeal' | 'yOgiri' | 'yBonus',
+    lowerKey: 'yBase' | 'yQuiz' | 'yInput' | 'yTraining' | 'yHousework' | 'yMeal' | 'yOgiri'
   ) => {
     if (stackedPoints.length < 2) return '';
 
@@ -298,7 +305,8 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
   const pathQuiz = useMemo(() => buildStackedAreaD('yQuiz', 'yBase'), [stackedPoints]);
   const pathInput = useMemo(() => buildStackedAreaD('yInput', 'yQuiz'), [stackedPoints]);
   const pathTraining = useMemo(() => buildStackedAreaD('yTraining', 'yInput'), [stackedPoints]);
-  const pathMeal = useMemo(() => buildStackedAreaD('yMeal', 'yTraining'), [stackedPoints]);
+  const pathHousework = useMemo(() => buildStackedAreaD('yHousework', 'yTraining'), [stackedPoints]);
+  const pathMeal = useMemo(() => buildStackedAreaD('yMeal', 'yHousework'), [stackedPoints]);
   const pathOgiri = useMemo(() => buildStackedAreaD('yOgiri', 'yMeal'), [stackedPoints]);
   const pathBonus = useMemo(() => buildStackedAreaD('yBonus', 'yOgiri'), [stackedPoints]);
 
@@ -403,6 +411,10 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block shadow-glow-emerald" />
             <span className="text-emerald-300">🏋️ 運動</span>
           </div>
+          <div className="flex items-center gap-1.5 bg-sky-950/40 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-xl border border-sky-500/30">
+            <span className="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block" />
+            <span className="text-sky-300">🧹 家事</span>
+          </div>
           <div className="flex items-center gap-1.5 bg-amber-950/40 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-xl border border-amber-500/30">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block shadow-glow-gold" />
             <span className="text-amber-300">🍚 食事</span>
@@ -440,6 +452,11 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
               <linearGradient id="gradTraining" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#34d399" stopOpacity="0.85" />
                 <stop offset="100%" stopColor="#059669" stopOpacity="0.45" />
+              </linearGradient>
+              {/* Housework Gradient (Sky) */}
+              <linearGradient id="gradHousework" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#38bdf8" stopOpacity="0.85" />
+                <stop offset="100%" stopColor="#0284c7" stopOpacity="0.45" />
               </linearGradient>
               {/* Meal Gradient (Amber) */}
               <linearGradient id="gradMeal" x1="0" y1="0" x2="0" y2="1">
@@ -499,6 +516,13 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
             <path
               d={pathTraining}
               fill="url(#gradTraining)"
+              className="transition-all duration-500 ease-out opacity-90 hover:opacity-100"
+            />
+
+            {/* Layer 3: Housework Stacked Area (Sky) */}
+            <path
+              d={pathHousework}
+              fill="url(#gradHousework)"
               className="transition-all duration-500 ease-out opacity-90 hover:opacity-100"
             />
 
@@ -625,6 +649,12 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
                     <span className="font-bold">+{stackedPoints[hoverIndex].data.training} pt</span>
                   </div>
                 )}
+                {stackedPoints[hoverIndex].data.housework > 0 && (
+                  <div className="flex justify-between items-center text-sky-400">
+                    <span>🧹 家事:</span>
+                    <span className="font-bold">+{stackedPoints[hoverIndex].data.housework} pt</span>
+                  </div>
+                )}
                 {stackedPoints[hoverIndex].data.meal > 0 && (
                   <div className="flex justify-between items-center text-amber-300">
                     <span>🍚 食事:</span>
@@ -733,13 +763,18 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
                   🏋️ 運動 +{selectedDayData.training}pt
                 </span>
               )}
+              {selectedDayData.housework > 0 && (
+                <span className="bg-sky-950/60 text-sky-300 border border-sky-500/30 px-2.5 py-1 rounded-xl">
+                  🧹 家事 +{selectedDayData.housework}pt
+                </span>
+              )}
               {selectedDayData.meal > 0 && (
                 <span className="bg-amber-950/60 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-xl">
                   🍚 食事 +{selectedDayData.meal}pt
                 </span>
               )}
               {selectedDayData.ogiri > 0 && (
-                <span className="bg-purple-950/60 text-purple-300 border border-purple-500/30 px-2.5 py-1 rounded-xl">
+                <span className="bg-fuchsia-950/60 text-fuchsia-300 border border-fuchsia-500/30 px-2.5 py-1 rounded-xl">
                   🎭 大喜利 +{selectedDayData.ogiri}pt
                 </span>
               )}

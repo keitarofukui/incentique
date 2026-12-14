@@ -28,8 +28,10 @@ const daysBefore = (dateStr: string, n = 1): string => {
 
 interface WeekTally {
   training: number;
+  housework: number;
   input: number;
   quiz: number;
+  ogiri: number;
   grams: number;
 }
 
@@ -73,6 +75,7 @@ const nextMilestoneAfter = (days: number, milestones: number[] = DEFAULT_STREAK_
  */
 const CATEGORY_GROUPS = [
   { key: 'quiz' as const, label: 'クイズ', icon: '🧠', tab: 'quiz', match: (c: string) => c === 'quiz' || c === 'study' },
+  { key: 'ogiri' as const, label: '大喜利', icon: '🎭', tab: 'ogiri', match: (c: string) => c === 'ogiri' },
   { key: 'input' as const, label: 'インプット', icon: '📚', tab: 'input_book', match: (c: string) => c.startsWith('input_') },
   { key: 'training' as const, label: '運動', icon: '🏋️', tab: 'training', match: (c: string) => c === 'training' },
   { key: 'housework' as const, label: '家事', icon: '🧹', tab: 'housework', match: (c: string) => c === 'housework' },
@@ -166,7 +169,7 @@ export const RivalPulse: React.FC<RivalPulseProps> = ({
 
     const acc = new Map<string, { todayBase: number; todayPoints: number; todayCount: number; todayCategories: { [key: string]: boolean }; days: Set<string>; dayBase: Map<string, number>; week: WeekTally }>();
     users.forEach((u) => {
-      acc.set(u.id, { todayBase: 0, todayPoints: 0, todayCount: 0, todayCategories: {}, days: new Set(), dayBase: new Map(), week: { training: 0, input: 0, quiz: 0, grams: 0 } });
+      acc.set(u.id, { todayBase: 0, todayPoints: 0, todayCount: 0, todayCategories: {}, days: new Set(), dayBase: new Map(), week: { training: 0, housework: 0, input: 0, quiz: 0, ogiri: 0, grams: 0 } });
     });
 
     actionLogs.forEach((log) => {
@@ -179,7 +182,7 @@ export const RivalPulse: React.FC<RivalPulseProps> = ({
       entry.days.add(day);
 
       // 50pt/100ptストリークはサーバ側も素点で判定するので、こちらも素点で日別集計する
-      if (log.category !== 'bonus') {
+      if (log.category !== 'bonus' && log.category !== 'parent_adjustment') {
         const base = Number(log.base_points ?? log.earned_points) || 0;
         entry.dayBase.set(day, (entry.dayBase.get(day) || 0) + base);
       }
@@ -188,9 +191,9 @@ export const RivalPulse: React.FC<RivalPulseProps> = ({
         const earned = Number(log.earned_points) || 0;
         entry.todayPoints += earned;
 
-        // Bonus payouts are not actions: they don't count towards the base and
-        // shouldn't inflate the action count either.
-        if (log.category !== 'bonus') {
+        // Bonus payouts and manual adjustments are not daily effort actions:
+        // they don't count towards the base and shouldn't inflate the action count.
+        if (log.category !== 'bonus' && log.category !== 'parent_adjustment') {
           // base_points is missing on logs written before it existed
           entry.todayBase += Number(log.base_points ?? earned) || 0;
           entry.todayCount += 1;
@@ -205,8 +208,10 @@ export const RivalPulse: React.FC<RivalPulseProps> = ({
       if (day >= weekStart) {
         const cat = log.category || '';
         if (cat === 'training') entry.week.training += 1;
+        else if (cat === 'housework') entry.week.housework += 1;
         else if (cat.startsWith('input_')) entry.week.input += 1;
-        else if (cat === 'quiz') entry.week.quiz += 1;
+        else if (cat === 'quiz' || cat === 'study') entry.week.quiz += 1;
+        else if (cat === 'ogiri') entry.week.ogiri += 1;
         else if (cat === 'eat_rice' || cat === 'eat_meat') {
           // Grams live in the title ("… / 約300g）完食！"), same as the meal screen
           const match = log.title_or_menu.match(/(\d+)\s*g/);
@@ -293,8 +298,10 @@ export const RivalPulse: React.FC<RivalPulseProps> = ({
 
   const champions = [
     { key: 'training' as const, icon: '🏋️', title: '運動王', unit: '回', format: (v: number) => `${v}回` },
+    { key: 'housework' as const, icon: '🧹', title: '家事王', unit: '回', format: (v: number) => `${v}回` },
     { key: 'input' as const, icon: '📚', title: 'インプット王', unit: '作品', format: (v: number) => `${v}作品` },
     { key: 'quiz' as const, icon: '🧠', title: 'クイズ王', unit: '問', format: (v: number) => `${v}問` },
+    { key: 'ogiri' as const, icon: '🎭', title: '大喜利王', unit: '回', format: (v: number) => `${v}回` },
     { key: 'grams' as const, icon: '🍚', title: 'もぐもぐ王', unit: 'g', format: (v: number) => (v >= 1000 ? `${(v / 1000).toFixed(1)}kg` : `${v}g`) },
   ]
     .map((c) => {

@@ -24,6 +24,18 @@ const CATEGORY_GROUPS = [
     match: (c: string) => c === 'quiz' || c === 'study',
   },
   {
+    key: 'ogiri' as const,
+    label: '大喜利',
+    icon: '🎭',
+    tab: 'ogiri',
+    colorStyle: {
+      done: 'bg-fuchsia-500/15 border-fuchsia-500/50 text-fuchsia-300 shadow-glow-purple',
+      pending: 'bg-slate-950/80 border-slate-800 hover:border-fuchsia-400',
+      activeText: 'text-fuchsia-300',
+    },
+    match: (c: string) => c === 'ogiri',
+  },
+  {
     key: 'input' as const,
     label: 'インプット',
     icon: '📚',
@@ -133,7 +145,7 @@ export const AllCategoryCard: React.FC<AllCategoryCardProps> = ({
             <h4 className="text-sm font-black text-white flex items-center gap-1.5">
               🎯 全カテゴリ制覇ボーナス
             </h4>
-            <p className="text-xs text-slate-400">メニューと連動した5カテゴリを今日1回ずつ達成してボーナスゲット！</p>
+            <p className="text-xs text-slate-400">メニューと連動した6カテゴリを今日1回ずつ達成してボーナスゲット！</p>
           </div>
         </div>
         <span className="text-xs font-mono font-black text-indigo-300 bg-indigo-500/10 border border-indigo-500/30 px-2.5 py-1 rounded-xl">
@@ -141,7 +153,7 @@ export const AllCategoryCard: React.FC<AllCategoryCardProps> = ({
         </span>
       </div>
 
-      <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
+      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 sm:gap-2">
         {CATEGORY_GROUPS.map((g) => {
           const done = !!todayCategories[g.key];
           return (
@@ -179,7 +191,7 @@ export const AllCategoryCard: React.FC<AllCategoryCardProps> = ({
           </p>
         ) : missingCategories.length === 0 ? (
           <p className="text-xs font-bold text-emerald-300">
-            🎉 5つ揃いました！次の行動記録で +{allCategoryPoints.toLocaleString()}pt が付与されます！
+            🎉 6つ揃いました！次の行動記録で +{allCategoryPoints.toLocaleString()}pt が付与されます！
           </p>
         ) : missingCategories.length === 1 ? (
           <p className="text-xs font-bold text-indigo-200">
