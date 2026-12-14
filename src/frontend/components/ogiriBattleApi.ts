@@ -119,11 +119,12 @@ export async function joinOgiriBattle(
 export async function leaveOgiriBattle(
   battleId: string,
   userId: string
-): Promise<OgiriBattleDetail> {
+): Promise<OgiriBattleDetail | null> {
   const data = await requestBattleJson<{
     success?: boolean;
     error?: string;
-    detail?: OgiriBattleDetail;
+    detail?: OgiriBattleDetail | null;
+    deleted?: boolean;
   }>(
     `${API_ROUTES.OGIRI_BATTLES}/${battleId}/join`,
     {
@@ -134,7 +135,7 @@ export async function leaveOgiriBattle(
     'OGIRI_BATTLE_LEAVE',
     '参戦の取り消しに失敗しました'
   );
-  if (!data.detail) throw new Error('参戦の取り消しに失敗しました');
+  if (data.deleted || !data.detail) return null;
   return data.detail;
 }
 

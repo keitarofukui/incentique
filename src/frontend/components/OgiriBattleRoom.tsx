@@ -114,7 +114,12 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
     setJoining(true);
     setErrorMsg('');
     try {
-      setDetail(await leaveOgiriBattle(battleId, currentUser.id));
+      const next = await leaveOgiriBattle(battleId, currentUser.id);
+      if (!next) {
+        onBack();
+        return;
+      }
+      setDetail(next);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '参戦取り消しに失敗しました');
     } finally {
@@ -218,7 +223,7 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
         <button
           type="button"
           onClick={onBack}
-          className="px-4 py-2 rounded-xl bg-slate-800 text-white keep-white text-xs font-black"
+          className="px-4 py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white keep-white text-xs font-black"
         >
           対決ロビーへ戻る
         </button>

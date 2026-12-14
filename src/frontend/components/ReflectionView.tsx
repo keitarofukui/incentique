@@ -60,12 +60,15 @@ export const ReflectionView: React.FC<ReflectionViewProps> = ({
 
   // Calculate monthly stats
   const totalMonthPoints = monthLogs.reduce((sum, log) => sum + Number(log.earned_points || 0), 0);
+  const inputLogs = monthLogs.filter((l) => (l.category || '').startsWith('input_'));
   const bookLogs = monthLogs.filter((l) => (l.category || '') === 'input_book');
   const movieLogs = monthLogs.filter((l) => (l.category || '') === 'input_movie');
   const trainingLogs = monthLogs.filter((l) => (l.category || '') === 'training');
+  const houseworkLogs = monthLogs.filter((l) => (l.category || '') === 'housework');
   const eatRiceLogs = monthLogs.filter((l) => (l.category || '') === 'eat_rice');
   const eatMeatLogs = monthLogs.filter((l) => (l.category || '') === 'eat_meat');
   const quizLogs = monthLogs.filter((l) => (l.category || '') === 'quiz' || (l.category || '') === 'study');
+  const ogiriLogs = monthLogs.filter((l) => (l.category || '') === 'ogiri');
 
   // Filtered list for display
   const displayLogs = monthLogs.filter((log) => {
@@ -80,6 +83,7 @@ export const ReflectionView: React.FC<ReflectionViewProps> = ({
     if ((categoryFilter === 'eat' || categoryFilter === 'eat_rice') && cat !== 'eat_rice' && cat !== 'eat_meat') return false;
     if (categoryFilter === 'quiz' && cat !== 'quiz' && cat !== 'study') return false;
     if (categoryFilter === 'ogiri' && cat !== 'ogiri') return false;
+    if (categoryFilter === 'bonus' && cat !== 'bonus' && cat !== 'parent_adjustment') return false;
 
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
@@ -122,7 +126,7 @@ export const ReflectionView: React.FC<ReflectionViewProps> = ({
       </div>
 
       {/* Monthly Achievements KPI Summary Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
         <div className="glass-card p-3 sm:p-4 rounded-xl border border-amber-500/30 bg-gradient-to-b from-amber-500/10 to-transparent space-y-0.5">
           <span className="text-[11px] font-extrabold text-amber-300 block">今月の獲得pt</span>
           <div className="text-xl sm:text-2xl font-black text-amber-400 font-mono">
@@ -131,9 +135,9 @@ export const ReflectionView: React.FC<ReflectionViewProps> = ({
         </div>
 
         <div className="glass-card p-3 sm:p-4 rounded-xl border border-purple-500/30 bg-gradient-to-b from-purple-500/10 to-transparent space-y-0.5">
-          <span className="text-[11px] font-extrabold text-purple-300 block">読書・映画</span>
+          <span className="text-[11px] font-extrabold text-purple-300 block">インプット</span>
           <div className="text-xl sm:text-2xl font-black text-purple-300 font-mono">
-            {bookLogs.length + movieLogs.length} <span className="text-xs">作品</span>
+            {inputLogs.length} <span className="text-xs">作品</span>
           </div>
           <span className="text-[10px] text-slate-400 block">本{bookLogs.length} / 映画{movieLogs.length}</span>
         </div>
@@ -145,11 +149,19 @@ export const ReflectionView: React.FC<ReflectionViewProps> = ({
           </div>
         </div>
 
-        <div className="glass-card p-3 sm:p-4 rounded-xl border border-emerald-500/30 bg-gradient-to-b from-emerald-500/10 to-transparent space-y-0.5">
-          <span className="text-[11px] font-extrabold text-emerald-300 block">運動回数</span>
-          <div className="text-xl sm:text-2xl font-black text-emerald-300 font-mono">
-            {trainingLogs.length} <span className="text-xs">回</span>
+        <div className="glass-card p-3 sm:p-4 rounded-xl border border-fuchsia-500/30 bg-gradient-to-b from-fuchsia-500/10 to-transparent space-y-0.5">
+          <span className="text-[11px] font-extrabold text-fuchsia-300 block">大喜利回答</span>
+          <div className="text-xl sm:text-2xl font-black text-fuchsia-300 font-mono">
+            {ogiriLogs.length} <span className="text-xs">回</span>
           </div>
+        </div>
+
+        <div className="glass-card p-3 sm:p-4 rounded-xl border border-emerald-500/30 bg-gradient-to-b from-emerald-500/10 to-transparent space-y-0.5">
+          <span className="text-[11px] font-extrabold text-emerald-300 block">運動・家事</span>
+          <div className="text-xl sm:text-2xl font-black text-emerald-300 font-mono">
+            {trainingLogs.length + houseworkLogs.length} <span className="text-xs">回</span>
+          </div>
+          <span className="text-[10px] text-slate-400 block">運動{trainingLogs.length} / 家事{houseworkLogs.length}</span>
         </div>
 
         <div className="glass-card p-3 sm:p-4 rounded-xl border border-yellow-500/30 bg-gradient-to-b from-yellow-500/10 to-transparent space-y-0.5">
@@ -250,6 +262,7 @@ export const ReflectionView: React.FC<ReflectionViewProps> = ({
             { id: 'eat', label: '🍚🥩 食事' },
             { id: 'quiz', label: '🧠 クイズ' },
             { id: 'ogiri', label: '🎭 大喜利' },
+            { id: 'bonus', label: '🎁 ボーナス' },
           ].map((f) => (
             <button
               key={f.id}
@@ -299,6 +312,10 @@ export const ReflectionView: React.FC<ReflectionViewProps> = ({
                         ? '🥩 お肉'
                         : log.category === 'ogiri'
                         ? '🎭 大喜利'
+                        : log.category === 'bonus'
+                        ? '🎁 ボーナス'
+                        : log.category === 'parent_adjustment'
+                        ? '⚡ 保護者調整'
                         : 'クイズ'}
                     </span>
                   </div>

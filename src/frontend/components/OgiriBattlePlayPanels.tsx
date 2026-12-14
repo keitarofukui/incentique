@@ -98,7 +98,7 @@ export const OgiriBattleOpenPanel: React.FC<OpenPhaseProps> = ({
             className={`px-5 py-2.5 rounded-xl font-black text-sm flex items-center justify-center gap-2 shadow-sm transition-all ${
               allSubmitted
                 ? 'bg-amber-600 hover:bg-amber-700 text-white keep-white'
-                : 'bg-slate-800 hover:bg-slate-900 text-white keep-white'
+                : 'bg-slate-700 hover:bg-slate-600 text-white keep-white'
             } disabled:opacity-50`}
           >
             <Sparkles className="w-4 h-4" />

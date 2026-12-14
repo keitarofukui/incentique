@@ -43,6 +43,7 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
     { category: 'bonus_300pt', title: '🎉 1日300pt突破ボーナス', points: 200, description: 'ボーナス・ガチャ倍率を除いた1日の素点が300ptを超えた時の単発ボーナス（0で無効化）' },
     { category: 'bonus_500pt', title: '🔥 1日500pt突破ボーナス', points: 300, description: 'ボーナス・ガチャ倍率を除いた1日の素点が500ptを超えた時の単発ボーナス（0で無効化）' },
     { category: 'bonus_1000pt', title: '🤯 1日1000pt突破ボーナス', points: 500, description: 'ボーナス・ガチャ倍率を除いた1日の素点が1000ptを超えた時の単発ボーナス（0で無効化）' },
+    { category: 'bonus_all_category', title: '🎯 全カテゴリ制覇ボーナス', points: 100, description: '1日でクイズ・大喜利・インプット・運動・家事・食事の6カテゴリすべてを記録した時の単発ボーナス（0で無効化）' },
   ]);
 
   const [editingPoints, setEditingPoints] = useState<{ [category: string]: number }>({});
@@ -182,6 +183,7 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
     { category: 'bonus_300pt', title: '🎉 1日300pt突破ボーナス', points: 200, description: 'ボーナス・ガチャ倍率を除いた1日の素点が300ptを超えた時の単発ボーナス（0で無効化）' },
     { category: 'bonus_500pt', title: '🔥 1日500pt突破ボーナス', points: 300, description: 'ボーナス・ガチャ倍率を除いた1日の素点が500ptを超えた時の単発ボーナス（0で無効化）' },
     { category: 'bonus_1000pt', title: '🤯 1日1000pt突破ボーナス', points: 500, description: 'ボーナス・ガチャ倍率を除いた1日の素点が1000ptを超えた時の単発ボーナス（0で無効化）' },
+    { category: 'bonus_all_category', title: '🎯 全カテゴリ制覇ボーナス', points: 100, description: '1日でクイズ・大喜利・インプット・運動・家事・食事の6カテゴリすべてを記録した時の単発ボーナス（0で無効化）' },
   ];
 
   const fetchRules = async (forceRefresh = false) => {
@@ -1200,6 +1202,37 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
                 );
               })}
             </div>
+          </div>
+
+          {/* Ogiri Fixed Point Rules Reference */}
+          <div className="glass-card p-6 rounded-3xl border border-fuchsia-500/30 space-y-3 shadow-2xl">
+            <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
+              <Sparkles className="w-5 h-5 text-fuchsia-400" />
+              <h3 className="text-lg font-black text-white">🎭 大喜利ポイント仕様（システム固定ルール）</h3>
+            </div>
+            <p className="text-xs text-slate-300 leading-relaxed">
+              大喜利（ひとり挑戦・家族せーの開票バトル共通）はAI採点 Ver.2.0（厳しめ基準）のスコアに応じた段階制で付与されます。
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2 text-center text-xs">
+              {[
+                { band: '59点以下', pts: '1 pt' },
+                { band: '60〜69点', pts: '3 pt' },
+                { band: '70〜79点', pts: '5 pt' },
+                { band: '80〜89点', pts: '10 pt' },
+                { band: '90〜94点', pts: '50 pt 🏆' },
+                { band: '95〜100点', pts: '100 pt 👑' },
+              ].map((tier) => (
+                <div key={tier.band} className="p-2.5 rounded-xl bg-slate-900/80 border border-slate-800 space-y-0.5">
+                  <div className="text-slate-400 font-bold">{tier.band}</div>
+                  <div className="text-amber-400 font-mono font-black">{tier.pts}</div>
+                </div>
+              ))}
+            </div>
+            <ul className="text-xs text-slate-400 space-y-1 list-disc list-inside pt-1">
+              <li>型縛り成功で <strong className="text-slate-200">+5pt</strong>、その日初の80点以上で <strong className="text-slate-200">+10pt</strong>（同じ回答の再送は0pt）。</li>
+              <li>89点以下の積み上げは <strong className="text-slate-200">1日上限50pt</strong>、90点以上のジャックポット（50pt/100pt）は上限外で付与。</li>
+              <li>ラッキーガチャ倍率は適用されず、獲得額がそのまま <strong className="text-slate-200">素点（連続・突破ボーナス対象）＆全6カテゴリ制覇対象</strong> になります。</li>
+            </ul>
           </div>
         </div>
       )}

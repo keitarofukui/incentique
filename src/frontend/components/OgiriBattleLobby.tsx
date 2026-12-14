@@ -114,7 +114,7 @@ export const OgiriBattleLobby: React.FC<OgiriBattleLobbyProps> = ({
           <div>
             <h3 className="text-base sm:text-lg font-black text-slate-900 flex items-center gap-2">
               <Swords className="w-5 h-5 text-indigo-700" />
-              <span>⚔️ 家族せーの開票バトル</span>
+              <span>家族せーの開票バトル</span>
             </h3>
             <p className="text-xs text-slate-600 mt-0.5">
               やりたい人だけ参戦して同じお題で勝負！開票するまで他の人の答えと点数は完全ロックされます。
@@ -285,7 +285,7 @@ export const OgiriBattleLobby: React.FC<OgiriBattleLobbyProps> = ({
                     onClick={() => handleJoinAndEnter(b)}
                     className={`w-full py-2 px-3 rounded-xl font-black text-xs flex items-center justify-center gap-1.5 transition-all ${
                       joined || b.status !== 'open'
-                        ? 'bg-slate-800 hover:bg-slate-900 text-white keep-white'
+                        ? 'bg-slate-700 hover:bg-slate-600 text-white keep-white'
                         : 'bg-indigo-700 hover:bg-indigo-800 text-white keep-white'
                     } disabled:opacity-50`}
                   >

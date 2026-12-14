@@ -24,7 +24,7 @@ const COURSES: Record<CourseId, CourseDetail> = {
       { label: '④ おかえり10日間ミッション（7日以上ぶり限定）', points: '+5,000 pt' },
     ],
     guaranteedTotal: '12,200 pt',
-    upsideNote: '＋全5カテゴリ制覇(+1,000pt)＆確率2倍スロット当選で【最大15,000pt〜20,000pt超】も狙える！',
+    upsideNote: '＋全6カテゴリ制覇＆確率2倍スロット当選で【最大15,000pt〜20,000pt超】も狙える！',
   },
   '100pt': {
     id: '100pt',
@@ -223,7 +223,7 @@ export const WinterCampaignLP: React.FC = () => {
             </div>
             <div className="rounded-xl bg-amber-100/80 border border-amber-300 px-3 py-2 text-xs font-bold text-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
               <span>👉 50 + 120 + 100 + 30 ＝ <strong className="text-amber-800">これで1日 300pt 余裕で達成！</strong></span>
-              <span className="text-[11px] text-sky-900">＋漫画レビュー(30pt)足せば全5カテゴリ制覇で毎日+100pt！</span>
+              <span className="text-[11px] text-sky-900">＋漫画レビュー(30pt)＆大喜利1答足せば全6カテゴリ制覇で毎日+100pt！</span>
             </div>
           </div>
         </section>

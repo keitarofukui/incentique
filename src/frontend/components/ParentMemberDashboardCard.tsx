@@ -26,7 +26,7 @@ export const ParentMemberDashboardCard: React.FC<ParentMemberDashboardCardProps>
 
   // 1. 該当ユーザーの本日（朝4時区切り論理日）のログを集計
   const userTodayLogs = actionLogs.filter(
-    (log) => log.user_id === user.id && logLogicalDateStr(log.created_at) === todayStr
+    (log) => log.user_id === user.id && log.status !== 'rejected' && logLogicalDateStr(log.created_at) === todayStr
   );
 
   // 本日の獲得ポイント（素点・ボーナス・合計）
@@ -35,6 +35,7 @@ export const ParentMemberDashboardCard: React.FC<ParentMemberDashboardCardProps>
   let todayTotalPoints = 0;
 
   let quizCount = 0;
+  let ogiriCount = 0;
   let hasInput = false;
   let hasTraining = false;
   let hasHousework = false;
@@ -42,7 +43,7 @@ export const ParentMemberDashboardCard: React.FC<ParentMemberDashboardCardProps>
 
   userTodayLogs.forEach((log) => {
     todayTotalPoints += log.earned_points || 0;
-    if (log.category === 'bonus') {
+    if (log.category === 'bonus' || log.category === 'parent_adjustment') {
       todayBonusPoints += log.earned_points || 0;
     } else {
       if (log.base_points !== undefined && log.base_points !== null) {
@@ -53,8 +54,10 @@ export const ParentMemberDashboardCard: React.FC<ParentMemberDashboardCardProps>
       }
     }
 
-    if (log.category === 'quiz') {
+    if (log.category === 'quiz' || log.category === 'study') {
       quizCount += 1;
+    } else if (log.category === 'ogiri') {
+      ogiriCount += 1;
     } else if (['input_book', 'input_manga', 'input_movie', 'input_drama'].includes(log.category)) {
       hasInput = true;
     } else if (log.category === 'training') {
@@ -202,11 +205,11 @@ export const ParentMemberDashboardCard: React.FC<ParentMemberDashboardCardProps>
           <div className="text-xs font-black text-slate-300 flex items-center justify-between">
             <span>本日のアクティビティ</span>
             <span className="text-xs text-slate-400">
-              {[quizCount > 0, hasInput, hasTraining, hasHousework, hasMeal].filter(Boolean).length} / 5 カテゴリ
+              {[quizCount > 0, ogiriCount > 0, hasInput, hasTraining, hasHousework, hasMeal].filter(Boolean).length} / 6 カテゴリ
             </span>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
             <div className={`p-2 rounded-xl border flex items-center gap-2 text-xs font-bold transition-all ${
               quizCount > 0
                 ? 'bg-blue-500/10 border-blue-500/30 text-blue-300'
@@ -214,6 +217,15 @@ export const ParentMemberDashboardCard: React.FC<ParentMemberDashboardCardProps>
             }`}>
               <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${quizCount > 0 ? 'text-blue-400' : 'text-slate-600'}`} />
               <span className="truncate">🧠 クイズ {quizCount > 0 ? `${quizCount}問` : ''}</span>
+            </div>
+
+            <div className={`p-2 rounded-xl border flex items-center gap-2 text-xs font-bold transition-all ${
+              ogiriCount > 0
+                ? 'bg-fuchsia-500/10 border-fuchsia-500/30 text-fuchsia-300'
+                : 'bg-slate-900/40 border-slate-800/60 text-slate-500'
+            }`}>
+              <CheckCircle2 className={`w-3.5 h-3.5 shrink-0 ${ogiriCount > 0 ? 'text-fuchsia-400' : 'text-slate-600'}`} />
+              <span className="truncate">🎭 大喜利 {ogiriCount > 0 ? `${ogiriCount}回` : ''}</span>
             </div>
 
             <div className={`p-2 rounded-xl border flex items-center gap-2 text-xs font-bold transition-all ${

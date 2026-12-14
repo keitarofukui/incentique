@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Flame, Star, Zap, TrendingUp, Calendar, CheckCircle2, ArrowRight, PartyPopper } from 'lucide-react';
+import { Flame, Star, Zap, TrendingUp, Calendar, CheckCircle2, ArrowRight, PartyPopper, Target, Sparkles } from 'lucide-react';
 import { fetchPointRules } from '../pointRulesCache';
 
 interface Props {
@@ -36,6 +36,7 @@ export const StreakBonusInfo: React.FC<Props> = ({ onNavigate }) => {
   const bonus300pt = Number.isFinite(rulePoints.bonus_300pt) ? rulePoints.bonus_300pt : 200;
   const bonus500pt = Number.isFinite(rulePoints.bonus_500pt) ? rulePoints.bonus_500pt : 300;
   const bonus1000pt = Number.isFinite(rulePoints.bonus_1000pt) ? rulePoints.bonus_1000pt : 500;
+  const bonusAllCategory = Number.isFinite(rulePoints.bonus_all_category) ? rulePoints.bonus_all_category : 100;
 
   return (
     <div className="space-y-6 sm:space-y-8 pb-12 animate-fade-in pt-4 px-2">
@@ -77,7 +78,7 @@ export const StreakBonusInfo: React.FC<Props> = ({ onNavigate }) => {
           </div>
           
           <p className="text-sm text-slate-300 leading-relaxed">
-            クイズ、読書、運動、食事など、<strong className="text-indigo-300">何でも良いので1日に1回以上記録</strong>するだけで連続日数がカウントされます。
+            クイズ、大喜利、読書、運動、家事、食事など、<strong className="text-indigo-300">何でも良いので1日に1回以上記録</strong>するだけで連続日数がカウントされます。
             節目の日数に到達すると、ボーナスポイントを獲得できます！
           </p>
           
@@ -202,6 +203,45 @@ export const StreakBonusInfo: React.FC<Props> = ({ onNavigate }) => {
         </div>
       </div>
 
+      {/* 全6カテゴリ制覇ボーナス & 大喜利連携ルール */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+        <div className="glass-card p-6 rounded-3xl border-2 border-cyan-500/30 bg-gradient-to-br from-cyan-900/20 to-transparent space-y-4">
+          <h4 className="text-lg font-black text-white flex items-center gap-2 border-b border-cyan-500/30 pb-3">
+            <Target className="w-5 h-5 text-cyan-400" />
+            <span>🎯 全6カテゴリ制覇ボーナス</span>
+          </h4>
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            1日（朝4:00区切り）のうちに、次の <strong className="text-cyan-300">6カテゴリすべて</strong> を1回ずつ記録すると、単発ボーナスが自動付与されます！
+          </p>
+          <div className="grid grid-cols-3 gap-2 text-center text-xs font-bold text-slate-200">
+            <div className="p-2 rounded-xl bg-slate-900/70 border border-slate-800">🧠 クイズ</div>
+            <div className="p-2 rounded-xl bg-slate-900/70 border border-slate-800">🎭 大喜利</div>
+            <div className="p-2 rounded-xl bg-slate-900/70 border border-slate-800">📚 インプット</div>
+            <div className="p-2 rounded-xl bg-slate-900/70 border border-slate-800">🏋️ 運動</div>
+            <div className="p-2 rounded-xl bg-slate-900/70 border border-slate-800">🧹 家事</div>
+            <div className="p-2 rounded-xl bg-slate-900/70 border border-slate-800">🍚 食事</div>
+          </div>
+          <div className="p-3 rounded-2xl bg-slate-950/70 border border-cyan-500/30 flex items-center justify-between text-xs">
+            <span className="text-slate-300 font-bold">6種コンプリート達成（1日1回）</span>
+            <span className="font-mono font-black text-amber-400 text-base">+{bonusAllCategory.toLocaleString()} pt</span>
+          </div>
+        </div>
+
+        <div className="glass-card p-6 rounded-3xl border-2 border-fuchsia-500/30 bg-gradient-to-br from-fuchsia-900/20 to-transparent space-y-4">
+          <h4 className="text-lg font-black text-white flex items-center gap-2 border-b border-fuchsia-500/30 pb-3">
+            <Sparkles className="w-5 h-5 text-fuchsia-400" />
+            <span>🎭 大喜利のポイント・ボーナス連携</span>
+          </h4>
+          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            大喜利はAI採点 Ver.2.0 のスコアに応じた段階制（59点以下1pt／60点台3pt／70点台5pt／80点台10pt／90〜94点50pt／95〜100点100pt）でポイントが獲得できます。
+          </p>
+          <ul className="text-xs text-slate-300 space-y-1.5 list-disc list-inside leading-relaxed">
+            <li>獲得ポイントはガチャ倍率なしの<strong className="text-fuchsia-300">全額「素点」扱い</strong>となり、中級・神ストリークや突破ボーナスの達成にそのままカウントされます。</li>
+            <li>89点以下の積み上げは1日上限 <strong className="text-white">50pt</strong>、90点以上は上限外のジャックポットです（同じ回答の連投は0pt）。</li>
+          </ul>
+        </div>
+      </div>
+
       {/* Inactivity Penalty Rules (ポイント失効ルール) */}
       <div className="glass-card p-6 sm:p-8 rounded-3xl border border-rose-500/40 space-y-4 bg-gradient-to-br from-rose-950/30 via-slate-900 to-slate-950 shadow-2xl relative overflow-hidden">
         <div className="flex items-center gap-3">
@@ -241,7 +281,7 @@ export const StreakBonusInfo: React.FC<Props> = ({ onNavigate }) => {
         <div className="p-3.5 rounded-2xl bg-emerald-950/40 border border-emerald-500/30 flex items-center gap-2.5 text-xs text-emerald-300">
           <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
           <span>
-            <strong>阻止方法：</strong>その日に<strong>たった1ポイント</strong>でも獲得（クイズ1問正解、読書、運動など）すれば、連続未達成は即座にリセットされます！
+            <strong>阻止方法：</strong>その日に<strong>たった1ポイント</strong>でも獲得（クイズ1問正解、大喜利1答、読書、運動、家事など）すれば、連続未達成は即座にリセットされます！
           </span>
         </div>
       </div>
