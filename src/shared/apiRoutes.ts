@@ -4,4 +4,9 @@ export const API_ROUTES = {
   QUIZZES_ANSWER: '/api/quizzes/answer',
   QUIZZES_MOCK: '/api/quizzes/mock',
   QUIZZES_MOCK_SUBMIT: '/api/quizzes/mock-submit',
+  OGIRI_PROMPT: '/api/ogiri/prompt',
+  OGIRI_SCORE: '/api/ogiri/score',
+  OGIRI_ANSWERS: '/api/ogiri/answers',
+  OGIRI_HALL_OF_FAME: '/api/ogiri/hall-of-fame',
+  OGIRI_HISTORY: '/api/ogiri/history',
 } as const;
