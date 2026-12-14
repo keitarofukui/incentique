@@ -229,3 +229,25 @@ export async function closeOgiriBattle(
     'ルームのクローズに失敗しました'
   );
 }
+
+export async function rematchOgiriBattle(
+  battleId: string,
+  userId: string
+): Promise<OgiriBattleDetail> {
+  const data = await requestBattleJson<{
+    success?: boolean;
+    error?: string;
+    detail?: OgiriBattleDetail;
+  }>(
+    `${API_ROUTES.OGIRI_BATTLES}/${battleId}/rematch`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    },
+    'OGIRI_BATTLE_REMATCH',
+    '次の対決ルームへの参加・作成に失敗しました'
+  );
+  if (!data.detail) throw new Error('次の対決ルームを取得できませんでした');
+  return data.detail;
+}

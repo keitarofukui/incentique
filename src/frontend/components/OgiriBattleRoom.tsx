@@ -6,10 +6,10 @@ import { User } from '../types';
 import {
   advanceOgiriBattle,
   closeOgiriBattle,
-  createOgiriBattle,
   fetchOgiriBattleDetail,
   joinOgiriBattle,
   leaveOgiriBattle,
+  rematchOgiriBattle,
   submitOgiriBattleAnswer,
   toggleOgiriBattleReaction,
 } from './ogiriBattleApi';
@@ -107,10 +107,11 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
   }, [loadDetail]);
 
   useEffect(() => {
-    if (!detail || detail.battle.status === 'revealed') return;
+    if (!detail) return;
+    if (detail.battle.status === 'revealed' && detail.nextBattleId) return;
     const timer = window.setInterval(() => loadDetail(true), 4000);
     return () => window.clearInterval(timer);
-  }, [detail?.battle.status, loadDetail]);
+  }, [detail?.battle.status, detail?.nextBattleId, loadDetail]);
 
   const handleJoin = async () => {
     if (joining) return;
@@ -204,18 +205,11 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
   };
 
   const handleRematchSameMembers = async () => {
-    if (!detail || creatingNext) return;
+    if (!detail || creatingNext || detail.nextBattlePending) return;
     setCreatingNext(true);
     setErrorMsg('');
     try {
-      const carryOverUserIds = detail.battle.participants.map((p) => p.userId);
-      const nextDetail = await createOgiriBattle({
-        userId: currentUser.id,
-        modeType: detail.battle.modeType,
-        genre: detail.battle.genre,
-        isBlind: detail.battle.isBlind,
-        carryOverUserIds,
-      });
+      const nextDetail = await rematchOgiriBattle(battleId, currentUser.id);
       onSelectBattle(nextDetail.battle.battleId);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '次の対決ルーム作成に失敗しました');

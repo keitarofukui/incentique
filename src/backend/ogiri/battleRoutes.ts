@@ -3,6 +3,7 @@ import { API_ROUTES } from '../../shared/apiRoutes';
 import { OgiriTechniqueId } from '../../shared/ogiriTypes';
 import { registerBattleActionRoutes } from './battleActionRoutes';
 import { loadBattleDetail, registerBattleQueryRoutes } from './battleQueries';
+import { registerBattleRematchRoute } from './battleRematchRoute';
 import { revealBattleAndAwardPoints } from './battleService';
 import { OgiriBindings, OgiriRouteDeps, VALID_TECHNIQUE_SET } from './routeHelpers';
 
@@ -14,6 +15,7 @@ export function registerBattleRoutes(
 
   registerBattleQueryRoutes(router);
   registerBattleActionRoutes(router, deps);
+  registerBattleRematchRoute(router, deps);
 
   /** 7. せーの開票進行（open -> voting または -> revealed） */
   router.post(`${API_ROUTES.OGIRI_BATTLES}/:id/advance`, async (c) => {

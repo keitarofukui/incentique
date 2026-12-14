@@ -1,9 +1,9 @@
 # テスト & QA検証レポート: 大喜利追加に伴うシステム全体の整合性修正
 
 - 作成日時: 2026-12-14 19:25
-- 更新日時: 2026-12-14 19:38（対決スマホ提出リセットバグ修正・対決ルームクローズ機能追加）
+- 更新日時: 2026-12-14 20:04（同じメンバー次戦同期ロック・合流UI実装）
 - 対象リポジトリ/ブランチ: game / main
-- 対象コミット: 1b50ff3（＋スマホ提出修正・対決クローズ実装一式）
+- 対象コミット: 2198c9f（＋リマッチ同期ロック実装一式）
 - トピック: ogiri-system-consistency
 - 上流 Artifact: docs/test-report-ogiri-battle.md（対象コミット: d06ef02）
 - トラック: ミドル
@@ -13,6 +13,7 @@
 - `ogiri` カテゴリ付与・88点以上二段審査・家族せーの開票バトルのテーブルおよび基本 API は上流（対象コミット `d06ef02` / `3945c82`）にて稼働確認済み。
 - **改訂履歴**: 2026-12-14 19:32 大喜利の日次上限（89点以下 50pt）を撤廃（`OGIRI_RULES.DAILY_UNDER_90_CAP = 0`）し、既存 80 点回答分の +20pt 補填および再デプロイ検証を追記（`[EV-6]`）。
 - **改訂履歴**: 2026-12-14 19:38 スマホ対決提出時の入力リセットバグ修正（`App.tsx` タッチ `useRef` 化・`OgiriBattleRoom` コールバック安定化＆ポーリングエラー保持）および対決ルームクローズ機能（`DELETE /api/ogiri/battles/:id`＋ロビー/ルームUI）の検証を追記（`[EV-7]`）。
+- **改訂履歴**: 2026-12-14 20:04 「同じメンバーで次の1問！」重複生成防止・全員同一ルーム合流機能（`0007_ogiri_battle_rematch.sql`＋`POST /api/ogiri/battles/:id/rematch` 原子ロック＋他メンバー押下時ロック/合流ボタン）の検証を追記（`[EV-8]`）。
 
 ## 2. 判定サマリー
 | AC | 受け入れ基準 | 判定 | 根拠 |
@@ -113,3 +114,22 @@ BROWSER_E2E_CLEANUP -> DELETE temp user 200, remote D1 test rows 0
 - **観測:** タッチ開始前後で入力テキストは消去されず保持され、`提出完了！開票まで回答と点数は秘密です`（`提出 1/1人`）へ正常遷移。`ルームを閉じる` 承認後はロビーの開催中一覧から作成ルームが消滅した。
 - **Console:** タップによる提出・クローズフローは正常完了。なお合成タッチイベント `dispatchEvent` ステップ（Step 14）で `TypeError: Cannot read properties of undefined (reading 'length')` が 1 件発生（実タッチリストでは常に定義されるプロパティ参照）。
 【実測】`[EV-7]` スマホ対決提出の復元および対決ルームクローズ機能の API・実ブラウザ動作を確認した。
+
+## 10. 改訂追記：同じメンバー次戦同期ロック・全員同一ルーム合流（2026-12-14 20:04）
+### [EV-8] D1マイグレーション・鮮度確認・同時リマッチ API/ブラウザ検証
+```text
+$ git diff d06ef02..HEAD --stat
+ 25 files changed, 733 insertions(+), 186 deletions(-)
+$ npx wrangler d1 migrations list quest-db --local / --remote -> ✅ No migrations to apply!
+$ npx wrangler d1 execute quest-db --remote --command="PRAGMA table_info(ogiri_battles);"
+│ 10  │ next_battle_id │ TEXT     │ 0       │ null              │ 0  │
+npx tsc --noEmit -> 0 errors
+npm run deploy -> Current Version ID: 4d609506-7221-40e6-8fcf-351a83f388f4
+HEAD check -> HTTP_HOME:200
+CONCURRENT_REMATCH (Promise.all A/B): idA === idB ('ogb_1797246118141_8r7vi'), joinedExisting: [false, true], REMATCH_3RD: joinedExisting=true, PARENT_AFTER_NEXT_CLOSE: nextBattleId=null, CLEANUP_AB_DONE
+BROWSER_E2E_CLEANUP -> DELETE temp user 200, remote D1 test rows 0
+```
+- **操作:** 一時テストユーザーのみで開票済みルームを開き、`🔥 同じメンバーで次の1問！` をクリックして新規次戦ルームへ画面遷移（お題を確認）。ロビーへ戻り作成済みルームが 1 件のみであることを確認後、元の開票済みルームを再度開いてボタン表示の変化を確認し、続けて `👉 次の1問へ合流する！（作成済み）` をクリックして遷移先を確認、終了後一時ユーザーを API で完全削除した。
+- **観測:** 次戦ボタンを押した後は作成済みルームが 1 件のみ生成され、元ルームのボタン表示が緑色 `👉 次の1問へ合流する！（作成済み）` へ切り替わり、押下時は新規生成せず最初に作成された同一ルーム・同一お題へそのまま合流した。
+- **Console:** エラー 0 件。
+【実測】`[EV-8]` `0007` マイグレーション適用、同時押下 `Promise.all` 排他制御、および実ブラウザ合流動作を確認した。

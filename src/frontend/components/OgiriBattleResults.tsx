@@ -258,12 +258,24 @@ export const OgiriBattleResults: React.FC<OgiriBattleResultsProps> = ({
 
         <button
           type="button"
-          disabled={creatingNext}
+          disabled={creatingNext || Boolean(detail.nextBattlePending)}
           onClick={onRematchSameMembers}
-          className="px-4 py-2.5 rounded-xl bg-indigo-700 hover:bg-indigo-800 text-white keep-white font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-sm disabled:opacity-50"
+          className={`px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm flex items-center gap-1.5 shadow-sm disabled:opacity-50 ${
+            detail.nextBattleId
+              ? 'bg-emerald-700 hover:bg-emerald-800 text-white keep-white'
+              : 'bg-indigo-700 hover:bg-indigo-800 text-white keep-white'
+          }`}
         >
           <Flame className="w-4 h-4" />
-          <span>{creatingNext ? '次のお題を用意中...' : '🔥 同じメンバーで次の1問！'}</span>
+          <span>
+            {creatingNext
+              ? '次のお題へ移動中...'
+              : detail.nextBattlePending
+              ? '⏳ 他のメンバーが次のお題を作成中...'
+              : detail.nextBattleId
+              ? '👉 次の1問へ合流する！（作成済み）'
+              : '🔥 同じメンバーで次の1問！'}
+          </span>
         </button>
       </div>
     </div>

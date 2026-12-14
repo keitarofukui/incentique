@@ -192,6 +192,7 @@ export function registerBattleActionRoutes(
         "DELETE FROM ogiri_answers WHERE battle_id = ? AND review_status = 'battle_hidden'"
       ).bind(battleId).run();
       await c.env.DB.prepare('DELETE FROM ogiri_battle_participants WHERE battle_id = ?').bind(battleId).run();
+      await c.env.DB.prepare('UPDATE ogiri_battles SET next_battle_id = NULL WHERE next_battle_id = ?').bind(battleId).run();
       await c.env.DB.prepare("DELETE FROM ogiri_battles WHERE id = ? AND status IN ('open', 'voting')").bind(battleId).run();
 
       return c.json({ success: true, closed: true, battleId });
@@ -239,6 +240,9 @@ export function registerBattleActionRoutes(
       ]);
 
       if ((Number(remainParts?.cnt) || 0) === 0 && (Number(remainAns?.cnt) || 0) === 0) {
+        await c.env.DB.prepare('UPDATE ogiri_battles SET next_battle_id = NULL WHERE next_battle_id = ?')
+          .bind(battleId)
+          .run();
         await c.env.DB.prepare("DELETE FROM ogiri_battles WHERE id = ? AND status = 'open'")
           .bind(battleId)
           .run();
@@ -284,6 +288,7 @@ export function registerBattleActionRoutes(
         "DELETE FROM ogiri_answers WHERE battle_id = ? AND review_status = 'battle_hidden'"
       ).bind(battleId).run();
       await c.env.DB.prepare('DELETE FROM ogiri_battle_participants WHERE battle_id = ?').bind(battleId).run();
+      await c.env.DB.prepare('UPDATE ogiri_battles SET next_battle_id = NULL WHERE next_battle_id = ?').bind(battleId).run();
       await c.env.DB.prepare("DELETE FROM ogiri_battles WHERE id = ? AND status IN ('open', 'voting')").bind(battleId).run();
 
       return c.json({ success: true, closed: true, battleId });

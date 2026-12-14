@@ -94,12 +94,30 @@ export async function loadBattleDetail(
   const hasSubmitted = Boolean(myAnswer);
   const myAnswerText = myAnswer ? String(myAnswer.answer_text || '') : null;
 
+  let nextBattleId: string | null = null;
+  let nextBattlePending = false;
+  const rawNext = bRow.next_battle_id ? String(bRow.next_battle_id).trim() : '';
+  if (rawNext.startsWith('pending:')) {
+    const ts = Number(rawNext.split(':')[2]);
+    if (Number.isFinite(ts) && Date.now() - ts <= 20_000) {
+      nextBattlePending = true;
+    }
+  } else if (rawNext) {
+    const existsNext = await db.prepare('SELECT id FROM ogiri_battles WHERE id = ?')
+      .bind(rawNext)
+      .first<{ id: string }>();
+    if (existsNext) {
+      nextBattleId = rawNext;
+    }
+  }
+
   // ネタバレ防止: open中は他人の回答・点数を一切返さない
   if (status === 'open') {
     return {
       battle, isParticipant, hasSubmitted, myAnswerText,
       votingEntries: [], revealedEntries: [], aiSummary: '',
       topScoreAnswerIds: [], topLaughAnswerIds: [],
+      nextBattleId, nextBattlePending,
     };
   }
 
@@ -119,6 +137,7 @@ export async function loadBattleDetail(
       battle, isParticipant, hasSubmitted, myAnswerText,
       votingEntries, revealedEntries: [], aiSummary: '',
       topScoreAnswerIds: [], topLaughAnswerIds: [],
+      nextBattleId, nextBattlePending,
     };
   }
 
@@ -163,6 +182,7 @@ export async function loadBattleDetail(
     votingEntries: [], revealedEntries,
     aiSummary: String(bRow.ai_summary || ''),
     topScoreAnswerIds, topLaughAnswerIds,
+    nextBattleId, nextBattlePending,
   };
 }
 

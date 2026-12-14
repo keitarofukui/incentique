@@ -75,4 +75,6 @@ export interface OgiriBattleDetail {
   aiSummary: string;
   topScoreAnswerIds: string[];
   topLaughAnswerIds: string[];
+  nextBattleId?: string | null;
+  nextBattlePending?: boolean;
 }
