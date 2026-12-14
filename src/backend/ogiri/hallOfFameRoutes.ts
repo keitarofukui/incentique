@@ -1,9 +1,12 @@
 import { Hono } from 'hono';
 import { API_ROUTES } from '../../shared/apiRoutes';
 import {
+  OgiriFeedbackItem,
   OgiriHallOfFameItem,
   OgiriHallOfFameStats,
   OgiriHistoryItem,
+  OgiriHistoryStats,
+  OgiriScoreBreakdown,
   OgiriTechniqueId,
 } from '../../shared/ogiriTypes';
 import { OGIRI_MODELS, OGIRI_RULES } from './config';
@@ -334,46 +337,86 @@ export function registerHallOfFameAndHistoryRoutes(
   });
 
   /**
-   * 9. 自分の直近回答履歴
+   * 9. 自分の回答履歴（0pt含む・新着/高得点順・サマリー統計付き）
    */
   router.get(API_ROUTES.OGIRI_HISTORY, async (c) => {
     try {
       const userId = (c.req.query('user_id') || '').trim();
-      const rawLimit = parseInt(c.req.query('limit') || '20', 10);
-      const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(50, rawLimit)) : 20;
+      const sort = c.req.query('sort') === 'score' ? 'score' : 'recent';
+      const rawLimit = parseInt(c.req.query('limit') || '50', 10);
+      const limit = Number.isFinite(rawLimit) ? Math.max(1, Math.min(100, rawLimit)) : 50;
 
       if (!userId) {
         return c.json({ success: false, error: 'user_id is required' }, 400);
       }
 
-      const { results } = await c.env.DB.prepare(
-        `SELECT a.id AS answer_id, a.prompt_id, p.prompt_text, a.answer_text,
-                a.score_total, a.rank, a.points_awarded, a.assist_flag,
-                a.is_hall_of_fame, a.scored_model, a.created_at
-         FROM ogiri_answers a
-         JOIN ogiri_prompts p ON a.prompt_id = p.id
-         WHERE a.user_id = ? AND a.review_status = 'completed'
-         ORDER BY a.created_at DESC
-         LIMIT ?`
-      )
-        .bind(userId, limit)
-        .all<Record<string, unknown>>();
+      const orderClause =
+        sort === 'score'
+          ? 'ORDER BY a.score_total DESC, a.created_at DESC'
+          : 'ORDER BY a.created_at DESC';
 
-      const items: OgiriHistoryItem[] = (results || []).map((r) => ({
+      const [rowsRes, statsRow] = await Promise.all([
+        c.env.DB.prepare(
+          `SELECT a.id AS answer_id, a.prompt_id, p.prompt_text, a.answer_text,
+                  a.score_total, a.score_breakdown_json, a.rank, a.logic_analysis,
+                  a.logic_types_json, a.one_line_comment, a.feedback_json, a.beta_example,
+                  a.points_awarded, a.assist_flag, a.is_hall_of_fame, a.scored_model,
+                  a.battle_id, a.created_at
+           FROM ogiri_answers a
+           JOIN ogiri_prompts p ON a.prompt_id = p.id
+           WHERE a.user_id = ? AND a.review_status = 'completed'
+           ${orderClause}
+           LIMIT ?`
+        )
+          .bind(userId, limit)
+          .all<Record<string, unknown>>(),
+        c.env.DB.prepare(
+          `SELECT COUNT(*) AS total_count,
+                  COALESCE(ROUND(AVG(score_total), 1), 0) AS avg_score,
+                  COALESCE(MAX(score_total), 0) AS best_score,
+                  COALESCE(SUM(CASE WHEN score_total >= 80 THEN 1 ELSE 0 END), 0) AS count_80_plus
+           FROM ogiri_answers
+           WHERE user_id = ? AND review_status = 'completed'`
+        )
+          .bind(userId)
+          .first<Record<string, unknown>>(),
+      ]);
+
+      const items: OgiriHistoryItem[] = (rowsRes.results || []).map((r) => ({
         answerId: String(r.answer_id),
         promptId: String(r.prompt_id),
         promptText: String(r.prompt_text),
         answerText: String(r.answer_text),
         scoreTotal: Number(r.score_total) || 0,
+        scoreBreakdown: safeJsonParse<OgiriScoreBreakdown>(String(r.score_breakdown_json || '{}'), {
+          chakuganten: 0,
+          hikyori: 0,
+          nattokukan: 0,
+          hikizan: 0,
+          tango: 0,
+        }),
         rank: String(r.rank || ''),
+        oneLineComment: String(r.one_line_comment || ''),
+        logicAnalysis: String(r.logic_analysis || ''),
+        logicTypes: safeJsonParse<OgiriTechniqueId[]>(String(r.logic_types_json || '[]'), []),
+        feedback: safeJsonParse<OgiriFeedbackItem[]>(String(r.feedback_json || '[]'), []),
+        betaExample: String(r.beta_example || ''),
         pointsAwarded: Number(r.points_awarded) || 0,
         assistFlag: Number(r.assist_flag) === 1,
         isHallOfFame: Number(r.is_hall_of_fame) === 1,
         scoredModel: String(r.scored_model || ''),
+        battleId: r.battle_id ? String(r.battle_id) : null,
         createdAt: String(r.created_at || ''),
       }));
 
-      return c.json({ success: true, items });
+      const stats: OgiriHistoryStats = {
+        totalCount: Number(statsRow?.total_count) || 0,
+        avgScore: Number(statsRow?.avg_score) || 0,
+        bestScore: Number(statsRow?.best_score) || 0,
+        count80Plus: Number(statsRow?.count_80_plus) || 0,
+      };
+
+      return c.json({ success: true, items, stats });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       return c.json({ success: false, error: msg }, 500);

@@ -172,10 +172,24 @@ export interface OgiriHistoryItem {
   promptText: string;
   answerText: string;
   scoreTotal: number;
+  scoreBreakdown: OgiriScoreBreakdown;
   rank: string;
+  oneLineComment: string;
+  logicAnalysis: string;
+  logicTypes: OgiriTechniqueId[];
+  feedback: OgiriFeedbackItem[];
+  betaExample: string;
   pointsAwarded: number;
   assistFlag: boolean;
   isHallOfFame: boolean;
   scoredModel: string;
+  battleId: string | null;
   createdAt: string;
+}
+
+export interface OgiriHistoryStats {
+  totalCount: number;
+  avgScore: number;
+  bestScore: number;
+  count80Plus: number;
 }
