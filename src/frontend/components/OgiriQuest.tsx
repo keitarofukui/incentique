@@ -7,6 +7,8 @@ import {
   OgiriTechniqueId,
 } from '../../shared/ogiriTypes';
 import { User } from '../types';
+import { OgiriBattleLobby } from './OgiriBattleLobby';
+import { OgiriBattleRoom } from './OgiriBattleRoom';
 import { OgiriHallOfFame } from './OgiriHallOfFame';
 import { OgiriPromptCard } from './OgiriPromptCard';
 import { OgiriPromptControls } from './OgiriPromptControls';
@@ -31,7 +33,8 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
   onPointsUpdate,
   onActionSuccess,
 }) => {
-  const [subTab, setSubTab] = useState<'play' | 'hall_of_fame'>('play');
+  const [subTab, setSubTab] = useState<'play' | 'battle' | 'hall_of_fame'>('play');
+  const [activeBattleId, setActiveBattleId] = useState<string | null>(null);
   const [selectedModeType, setSelectedModeType] = useState<OgiriTechniqueId | 'random'>('random');
   const [selectedGenre, setSelectedGenre] = useState<OgiriGenreId>('random');
   const [showTechniqueGuide, setShowTechniqueGuide] = useState<boolean>(false);
@@ -231,22 +234,33 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
           </p>
         </div>
 
-        <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-300 shrink-0">
+        <div className="grid grid-cols-3 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-300 shrink-0">
           <button
             type="button"
             onClick={() => setSubTab('play')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-black transition-all ${
+            className={`px-3 py-2 rounded-lg text-xs font-black transition-all whitespace-nowrap ${
               subTab === 'play'
                 ? 'bg-fuchsia-700 text-white keep-white shadow-sm'
                 : 'text-slate-700 hover:text-slate-900'
             }`}
           >
-            🎯 お題に挑む
+            🎯 ひとりで挑む
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('battle')}
+            className={`px-3 py-2 rounded-lg text-xs font-black transition-all whitespace-nowrap ${
+              subTab === 'battle'
+                ? 'bg-indigo-700 text-white keep-white shadow-sm'
+                : 'text-slate-700 hover:text-slate-900'
+            }`}
+          >
+            ⚔️ 家族対決
           </button>
           <button
             type="button"
             onClick={() => setSubTab('hall_of_fame')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-black transition-all ${
+            className={`px-3 py-2 rounded-lg text-xs font-black transition-all whitespace-nowrap ${
               subTab === 'hall_of_fame'
                 ? 'bg-amber-700 text-white keep-white shadow-sm'
                 : 'text-slate-700 hover:text-slate-900'
@@ -259,6 +273,25 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
 
       {subTab === 'hall_of_fame' ? (
         <OgiriHallOfFame currentUser={currentUser} refreshTrigger={hofRefreshTrigger} />
+      ) : subTab === 'battle' ? (
+        activeBattleId ? (
+          <OgiriBattleRoom
+            battleId={activeBattleId}
+            currentUser={currentUser}
+            onBack={() => setActiveBattleId(null)}
+            onSelectBattle={setActiveBattleId}
+            onBattleRevealed={onActionSuccess}
+            onOpenHallOfFame={() => {
+              setHofRefreshTrigger((n) => n + 1);
+              setSubTab('hall_of_fame');
+            }}
+          />
+        ) : (
+          <OgiriBattleLobby
+            currentUser={currentUser}
+            onOpenBattle={(id) => setActiveBattleId(id)}
+          />
+        )
       ) : (
         <div className="space-y-5">
           <OgiriPromptControls
