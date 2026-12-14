@@ -4,6 +4,7 @@ import { cors } from 'hono/cors';
 // override the DOM lib the frontend compiles against.
 import type { D1Database } from '@cloudflare/workers-types';
 import { API_ROUTES } from '../shared/apiRoutes';
+import { createOgiriRoutes } from './ogiri/routes';
 
 export type Bindings = {
   DB: D1Database;
@@ -26,7 +27,8 @@ const RATE_LIMIT_MAX_HITS = 10
  */
 const checkRateLimit = async (
   c: Context<{ Bindings: Bindings }>,
-  label: string
+  label: string,
+  maxHits: number = RATE_LIMIT_MAX_HITS
 ): Promise<Response | null> => {
   try {
     const ip = c.req.header('CF-Connecting-IP') ?? 'unknown'
@@ -51,7 +53,7 @@ const checkRateLimit = async (
         .run()
     }
 
-    if (hits <= RATE_LIMIT_MAX_HITS) return null
+    if (hits <= maxHits) return null
 
     return c.json({ error: 'リクエストが多すぎます。少し待ってから再試行してください。' }, 429)
   } catch (err) {
@@ -773,7 +775,7 @@ app.get('/api/users/:id/summary', async (c) => {
     if (aggCacheRow?.value) {
       try {
         const parsed = JSON.parse(aggCacheRow.value) as SummaryAggCache;
-        if (parsed && parsed.v === 1 && parsed.latestLogKey === latestLogKey) {
+        if (parsed && parsed.v === 2 && parsed.latestLogKey === latestLogKey) {
           cachedAgg = parsed;
         }
       } catch (err) {
@@ -811,13 +813,14 @@ app.get('/api/users/:id/summary', async (c) => {
       lifetimeEarnedPoints = catRows.reduce((sum, r) => sum + (Number(r.net_pts) || 0), 0);
       quizTotalCount = Number(catRows.find((r) => r.category === 'quiz')?.total_cnt) || 0;
 
-      type GroupKey = 'quiz' | 'training' | 'housework' | 'input' | 'meal' | 'bonus';
+      type GroupKey = 'quiz' | 'training' | 'housework' | 'input' | 'meal' | 'ogiri' | 'bonus';
       const GROUP_META: Record<GroupKey, string> = {
         quiz: 'クイズ・勉強',
         training: '運動',
         housework: '家事',
         input: 'インプット',
         meal: '食事',
+        ogiri: '大喜利',
         bonus: 'ボーナス等',
       };
       const toGroup = (cat: string): GroupKey => {
@@ -826,6 +829,7 @@ app.get('/api/users/:id/summary', async (c) => {
         if (cat === 'housework') return 'housework';
         if (cat.startsWith('input_')) return 'input';
         if (cat.startsWith('eat_')) return 'meal';
+        if (cat === 'ogiri') return 'ogiri';
         return 'bonus';
       };
       const groupAcc = new Map<GroupKey, { points: number; count: number }>();
@@ -859,7 +863,7 @@ app.get('/api/users/:id/summary', async (c) => {
 
       try {
         const cachePayload: SummaryAggCache = {
-          v: 1,
+          v: 2,
           latestLogKey,
           lifetimeEarnedPoints,
           quizTotalCount,
@@ -944,7 +948,7 @@ app.get('/api/users/:id/daily-stats', async (c) => {
     (results || []).forEach((row: any) => {
       const d = row.dateStr;
       if (!dateMap[d]) {
-        dateMap[d] = { dateStr: d, quiz: 0, input: 0, training: 0, meal: 0, bonus: 0, total: 0 };
+        dateMap[d] = { dateStr: d, quiz: 0, input: 0, training: 0, meal: 0, ogiri: 0, bonus: 0, total: 0 };
       }
       const cat = row.category;
       const pts = Number(row.points) || 0;
@@ -956,6 +960,8 @@ app.get('/api/users/:id/daily-stats', async (c) => {
         dateMap[d].training += pts;
       } else if (cat === 'eat_rice' || cat === 'eat_meat') {
         dateMap[d].meal += pts;
+      } else if (cat === 'ogiri') {
+        dateMap[d].ogiri += pts;
       } else if (cat === 'bonus') {
         dateMap[d].bonus += pts;
       }
@@ -1011,6 +1017,9 @@ app.delete('/api/users/:id', async (c) => {
     await c.env.DB.prepare('DELETE FROM action_logs WHERE user_id = ?').bind(id).run();
     await c.env.DB.prepare('DELETE FROM wish_items WHERE user_id = ?').bind(id).run();
     await c.env.DB.prepare('DELETE FROM user_goals WHERE user_id = ?').bind(id).run();
+    await c.env.DB.prepare('DELETE FROM ogiri_reactions WHERE user_id = ?').bind(id).run();
+    await c.env.DB.prepare('DELETE FROM ogiri_answers WHERE user_id = ?').bind(id).run();
+    await c.env.DB.prepare('DELETE FROM ogiri_prompts WHERE user_id = ?').bind(id).run();
     await c.env.DB.prepare('DELETE FROM app_settings WHERE key = ?').bind(`user_summary_agg_${id}`).run();
 
     return c.json({ success: true, id });
@@ -2502,6 +2511,8 @@ app.put('/api/wish-items/:id/approve', async (c) => {
     return c.json({ success: false, error: err.message }, 500);
   }
 });
+
+app.route('/', createOgiriRoutes({ checkRateLimit, getLogicalDate, updateStreaks }));
 
 // Static frontend assets are served by the platform (assets.directory in
 // wrangler.toml) before a request reaches the Worker, so anything landing here
