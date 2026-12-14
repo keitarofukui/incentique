@@ -1,15 +1,17 @@
 # テスト & QA検証レポート: 大喜利追加に伴うシステム全体の整合性修正
 
 - 作成日時: 2026-12-14 19:25
+- 更新日時: 2026-12-14 19:32（日次上限50pt撤廃・80点回答+20pt補填反映）
 - 対象リポジトリ/ブランチ: game / main
-- 対象コミット: d06ef02（＋ローカル未コミット実装一式）
+- 対象コミット: 3945c82（＋日次上限撤廃パッチ一式）
 - トピック: ogiri-system-consistency
 - 上流 Artifact: docs/test-report-ogiri-battle.md（対象コミット: d06ef02）
 - トラック: ミドル
 - **判定: PASS**
 
 ## 1. 確定済みの前提
-- `ogiri` カテゴリ付与・88点以上二段審査・日次 50pt 上限（90点以上上限外）・家族せーの開票バトルのテーブルおよび基本 API は上流（対象コミット `d06ef02`）にて稼働確認済み。
+- `ogiri` カテゴリ付与・88点以上二段審査・家族せーの開票バトルのテーブルおよび基本 API は上流（対象コミット `d06ef02` / `3945c82`）にて稼働確認済み。
+- **改訂履歴**: 2026-12-14 19:32 大喜利の日次上限（89点以下 50pt）を撤廃（`OGIRI_RULES.DAILY_UNDER_90_CAP = 0`）し、既存 80 点回答分の +20pt 補填および再デプロイ検証を追記（`[EV-6]`）。
 
 ## 2. 判定サマリー
 | AC | 受け入れ基準 | 判定 | 根拠 |
@@ -79,3 +81,18 @@ verify.sh  role=test  base=HEAD  repo=game
 [PASS] gate-track / gate-testintegrity / gate-selfprotect / gate-evidence / gate-uiverify
 RESULT: PASS  全ゲート通過
 ```
+
+## 8. 改訂追記：大喜利日次上限撤廃・+20pt補填（2026-12-14 19:32）
+### [EV-6] 鮮度確認・日次上限撤廃ビルド・再デプロイ・D1補填・ブラウザ再確認
+```text
+$ git diff d06ef02..HEAD --stat
+ 22 files changed, 449 insertions(+), 129 deletions(-)
+npx tsc --noEmit -> 0 errors
+npm run deploy -> Current Version ID: 14535abf-403c-4f8e-b4d0-216ff10290fc
+HEAD check -> HTTP_HOME:200
+remote D1 補填確認 -> ogiri_answers.points_awarded=20, action_logs log_ogiri_backfill_w1b0f (+20pt), current_points +20pt反映
+```
+- **操作:** 本番再デプロイ後にキャッシュバスト付きでページを再読み込みし、`🔥 連続ボーナス` タブをクリックして `🎭 大喜利のポイント・ボーナス連携` カードの表示内容と Console エラーを確認した。
+- **観測:** 「1日の回数・ポイント上限はなく何度でも挑戦できます（同じ・ほぼ同じ回答の連投は0pt）。」が表示され、旧「1日上限 50pt」表記が消滅していることを確認。
+- **Console:** エラー 0 件。
+【実測】`[EV-6]` 日次上限撤廃・補填・本番 UI 反映を確認した。

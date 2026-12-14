@@ -19,7 +19,7 @@ export interface CalculatePointsInput {
  * 大喜利のポイント付与額を計算する。
  * - 重複・ほぼ同じ回答は 0pt
  * - 同一お題の書き直しは前回最高点を超えた場合のみ段階差額を付与
- * - 89点以下は1日上限50pt、90点以上のジャックポットは上限外
+ * - 日次上限なし（DAILY_UNDER_90_CAP === 0）
  * - 型縛り成功 +5pt（同一お題で1回）、日初80点以上 +10pt（1日1回）
  */
 export async function calculateOgiriPoints(
@@ -137,20 +137,21 @@ export async function calculateOgiriPoints(
 
   const rawTotal = stagePoints + modeTypeBonus + first80Bonus;
 
-  // 4. 日次上限適用（90点以上のジャックポットは上限外）
+  // 4. 日次上限適用（DAILY_UNDER_90_CAP > 0 の場合のみ適用、0 は上限なし）
+  const dailyLimit = OGIRI_RULES.DAILY_UNDER_90_CAP;
   let totalAwarded = rawTotal;
   let dailyCapApplied = false;
-  if (!isJackpot) {
-    const remaining = Math.max(0, OGIRI_RULES.DAILY_UNDER_90_CAP - dailyUnder90UsedBefore);
+  if (!isJackpot && dailyLimit > 0) {
+    const remaining = Math.max(0, dailyLimit - dailyUnder90UsedBefore);
     totalAwarded = Math.min(rawTotal, remaining);
     dailyCapApplied = totalAwarded < rawTotal;
   }
 
   const reasons: string[] = [];
   if (isJackpot) {
-    reasons.push('90点以上のため日次上限外ジャックポット！');
+    reasons.push('90点以上の殿堂級ジャックポット！');
   } else if (dailyCapApplied) {
-    reasons.push(`本日の通常上限(${OGIRI_RULES.DAILY_UNDER_90_CAP}pt)に到達`);
+    reasons.push(`本日の通常上限(${dailyLimit}pt)に到達`);
   }
   if (rewriteDiffApplied) {
     reasons.push(stagePoints > 0 ? '書き直し記録更新による差分付与' : '前回スコア未更新のため段階ptなし');

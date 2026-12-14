@@ -1,5 +1,5 @@
 /**
- * 大喜利機能の設定値（モデルID・温度・ポイント表・日次上限・ランク）
+ * 大喜利機能の設定値（モデルID・温度・ポイント表・日次上限（0=無制限）・ランク）
  * latest系エイリアスは使わず、公式ドキュメント及びAPI実測で確認済みのモデルIDを固定する。
  */
 export const OGIRI_MODELS = {
@@ -18,7 +18,8 @@ export const OGIRI_INFERENCE_CONFIG = {
 } as const;
 
 export const OGIRI_RULES = {
-  DAILY_UNDER_90_CAP: 50,
+  /** 0 = 日次上限なし（将来上限を戻す場合のみ正数を設定） */
+  DAILY_UNDER_90_CAP: 0,
   MODE_TYPE_BONUS: 5,
   FIRST_80_DAILY_BONUS: 10,
   HALL_OF_FAME_MIN_SCORE: 90,

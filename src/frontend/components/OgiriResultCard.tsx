@@ -123,9 +123,9 @@ export const OgiriResultCard: React.FC<OgiriResultCardProps> = ({
                   <div>本日初80点+: +{result.pointBreakdown.first80Bonus}pt</div>
                 )}
                 {result.pointBreakdown.isJackpot && (
-                  <div className="font-bold text-fuchsia-800">🎰 90点+上限外ジャックポット！</div>
+                  <div className="font-bold text-fuchsia-800">🎰 90点+ 殿堂級ジャックポット！</div>
                 )}
-                {result.pointBreakdown.dailyCapApplied && (
+                {result.pointBreakdown.dailyCapApplied && result.pointBreakdown.dailyUnder90Limit > 0 && (
                   <div className="font-bold text-rose-700">
                     89点以下日次上限({result.pointBreakdown.dailyUnder90Limit}pt)適用
                   </div>

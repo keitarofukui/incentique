@@ -2131,7 +2131,7 @@ app.delete('/api/action-logs/:id', async (c) => {
         .bind(log.earned_points, log.user_id)
         .run();
 
-      // 大喜利ログ削除時は ogiri_answers.points_awarded も0へ戻し日次50pt上限との整合を保つ
+      // 大喜利ログ削除時は ogiri_answers.points_awarded も0へ戻し台帳との整合を保つ
       if (log.category === 'ogiri') {
         const rawReview = String(log.review_text || '');
         const answerText = rawReview.startsWith('回答: ') ? rawReview.slice(4) : rawReview;
