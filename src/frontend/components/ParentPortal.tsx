@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { User, WishItem, PointRule, ActionLog, HouseworkMenu } from '../types';
-import { ShieldCheck, CheckCircle2, Gift, Settings, Save, Trash2, Dumbbell, Plus, Mail, RefreshCw, ExternalLink, ShoppingCart, Undo2, Flame, LayoutDashboard, Sparkles, X } from 'lucide-react';
+import { ShieldCheck, CheckCircle2, Gift, Settings, Save, Trash2, Dumbbell, Plus, Mail, RefreshCw, ExternalLink, ShoppingCart, Undo2, Flame, LayoutDashboard, Sparkles, X, Crown } from 'lucide-react';
 import { formatLogDateTime } from '../dateUtils';
 import { ApproveWishModal } from './ApproveWishModal';
 import { ReturnWishModal } from './ReturnWishModal';
 import { AdjustPointsModal } from './AdjustPointsModal';
 import { ParentMemberDashboardCard } from './ParentMemberDashboardCard';
+import { OgiriHallOfFame } from './OgiriHallOfFame';
 import { fetchPointRules, invalidatePointRulesCache } from '../pointRulesCache';
 
 interface ParentPortalProps {
@@ -61,8 +62,8 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [totalPages, setTotalPages] = useState<number>(1);
 
-  // サブタブ管理 ('dashboard' | 'requests_logs' | 'users_training' | 'point_rules' | 'settings')
-  const [activeSubTab, setActiveSubTab] = useState<'dashboard' | 'requests_logs' | 'users_training' | 'point_rules' | 'settings'>('dashboard');
+  // サブタブ管理 ('dashboard' | 'requests_logs' | 'users_training' | 'point_rules' | 'ogiri_hof' | 'settings')
+  const [activeSubTab, setActiveSubTab] = useState<'dashboard' | 'requests_logs' | 'users_training' | 'point_rules' | 'ogiri_hof' | 'settings'>('dashboard');
 
   const handleSelectUserFilterFromCard = (userId: string, targetSubTab: 'requests_logs') => {
     setSelectedUserIdFilter(userId);
@@ -418,6 +419,18 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
         </button>
 
         <button
+          onClick={() => setActiveSubTab('ogiri_hof')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-black transition-all whitespace-nowrap ${
+            activeSubTab === 'ogiri_hof'
+              ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40 shadow-glow-gold'
+              : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/50'
+          }`}
+        >
+          <Crown className="w-4 h-4" />
+          <span>🏆 大喜利殿堂</span>
+        </button>
+
+        <button
           onClick={() => setActiveSubTab('settings')}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs sm:text-sm font-black transition-all whitespace-nowrap ${
             activeSubTab === 'settings'
@@ -688,6 +701,7 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
                               housework: '🧹 家事',
                               eat_rice: '🍚 ご飯',
                               eat_meat: '🥩 お肉',
+                              ogiri: '🎭 大喜利',
                               bonus: '🎁 ボーナス',
                               parent_adjustment: '⚡ 保護者調整',
                             };
@@ -1275,6 +1289,13 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
               </div>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* Tab 5: Ogiri Hall of Fame (Parent Moderation) */}
+      {activeSubTab === 'ogiri_hof' && (
+        <div className="animate-fade-in">
+          <OgiriHallOfFame currentUser={null} isParentMode={true} />
         </div>
       )}
 

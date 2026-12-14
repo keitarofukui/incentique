@@ -79,6 +79,7 @@ export const ReflectionView: React.FC<ReflectionViewProps> = ({
     if (categoryFilter === 'housework' && cat !== 'housework') return false;
     if ((categoryFilter === 'eat' || categoryFilter === 'eat_rice') && cat !== 'eat_rice' && cat !== 'eat_meat') return false;
     if (categoryFilter === 'quiz' && cat !== 'quiz' && cat !== 'study') return false;
+    if (categoryFilter === 'ogiri' && cat !== 'ogiri') return false;
 
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
@@ -248,6 +249,7 @@ export const ReflectionView: React.FC<ReflectionViewProps> = ({
             { id: 'housework', label: '🧹 家事' },
             { id: 'eat', label: '🍚🥩 食事' },
             { id: 'quiz', label: '🧠 クイズ' },
+            { id: 'ogiri', label: '🎭 大喜利' },
           ].map((f) => (
             <button
               key={f.id}
@@ -295,6 +297,8 @@ export const ReflectionView: React.FC<ReflectionViewProps> = ({
                         ? '🍚 お米'
                         : log.category === 'eat_meat'
                         ? '🥩 お肉'
+                        : log.category === 'ogiri'
+                        ? '🎭 大喜利'
                         : 'クイズ'}
                     </span>
                   </div>

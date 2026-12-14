@@ -323,6 +323,7 @@ export const RivalPulse: React.FC<RivalPulseProps> = ({
     if (category === 'training') return { icon: '🏋️', label: '運動', bg: 'bg-orange-500/20 text-orange-300 border-orange-500/30' };
     if (category === 'housework') return { icon: '🧹', label: '家事', bg: 'bg-amber-500/20 text-amber-300 border-amber-500/30' };
     if (category === 'eat_rice' || category === 'eat_meat') return { icon: '🍚', label: '食事', bg: 'bg-lime-500/20 text-lime-300 border-lime-500/30' };
+    if (category === 'ogiri') return { icon: '🎭', label: '大喜利', bg: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/30' };
     if (category === 'bonus') return { icon: '🎁', label: 'ボーナス', bg: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/30' };
     return { icon: '⚡', label: '記録', bg: 'bg-slate-700/50 text-slate-300 border-slate-600' };
   };

@@ -41,6 +41,9 @@ const getCategoryDetails = (category: string) => {
   if (category === 'eat_meat') {
     return { icon: '🥩', label: 'お肉', color: 'text-orange-400 bg-orange-950/60 border-orange-500/30' };
   }
+  if (category === 'ogiri') {
+    return { icon: '🎭', label: '大喜利', color: 'text-fuchsia-400 bg-fuchsia-950/60 border-fuchsia-500/30' };
+  }
   if (category === 'bonus') {
     return { icon: '🎁', label: 'ボーナス', color: 'text-rose-400 bg-rose-950/60 border-rose-500/30' };
   }
@@ -125,7 +128,7 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
     }
   };
 
-  // Generate N days dates array [YYYY-MM-DD] with 5-category breakdown
+  // Generate N days dates array [YYYY-MM-DD] with category breakdown
   const days = useMemo(() => {
     const arr: {
       dateStr: string;
@@ -134,6 +137,7 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
       input: number;
       training: number;
       meal: number;
+      ogiri: number;
       bonus: number;
       total: number;
     }[] = [];
@@ -144,7 +148,7 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
       d.setDate(d.getDate() - i);
       const dateStr = toLocalDateStr(d);
       const label = `${d.getMonth() + 1}/${d.getDate()}`;
-      arr.push({ dateStr, label, quiz: 0, input: 0, training: 0, meal: 0, bonus: 0, total: 0 });
+      arr.push({ dateStr, label, quiz: 0, input: 0, training: 0, meal: 0, ogiri: 0, bonus: 0, total: 0 });
     }
 
     if (dailyStats && dailyStats.length > 0) {
@@ -155,6 +159,7 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
           dayObj.input = stat.input;
           dayObj.training = stat.training;
           dayObj.meal = stat.meal;
+          dayObj.ogiri = stat.ogiri || 0;
           dayObj.bonus = stat.bonus;
           dayObj.total = stat.total;
         }
@@ -175,6 +180,8 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
             dayObj.training += pts;
           } else if (cat === 'eat_rice' || cat === 'eat_meat') {
             dayObj.meal += pts;
+          } else if (cat === 'ogiri') {
+            dayObj.ogiri += pts;
           } else {
             // 'bonus' and any other reward points
             dayObj.bonus += pts;
@@ -227,6 +234,7 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
       const hInput = (d.input / maxPoints) * usableHeight;
       const hTraining = (d.training / maxPoints) * usableHeight;
       const hMeal = (d.meal / maxPoints) * usableHeight;
+      const hOgiri = (d.ogiri / maxPoints) * usableHeight;
       const hBonus = (d.bonus / maxPoints) * usableHeight;
 
       const yBase = chartHeight - bottomPadding;
@@ -234,7 +242,8 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
       const yInput = yQuiz - hInput;
       const yTraining = yInput - hTraining;
       const yMeal = yTraining - hMeal;
-      const yBonus = yMeal - hBonus; // Top-most Y for total
+      const yOgiri = yMeal - hOgiri;
+      const yBonus = yOgiri - hBonus; // Top-most Y for total
 
       return {
         x,
@@ -243,6 +252,7 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
         yInput,
         yTraining,
         yMeal,
+        yOgiri,
         yBonus,
         data: d,
       };
@@ -265,8 +275,8 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
 
   // Build SVG path for a stacked area layer defined by upper Y and lower Y values
   const buildStackedAreaD = (
-    upperKey: 'yQuiz' | 'yInput' | 'yTraining' | 'yMeal' | 'yBonus',
-    lowerKey: 'yBase' | 'yQuiz' | 'yInput' | 'yTraining' | 'yMeal'
+    upperKey: 'yQuiz' | 'yInput' | 'yTraining' | 'yMeal' | 'yOgiri' | 'yBonus',
+    lowerKey: 'yBase' | 'yQuiz' | 'yInput' | 'yTraining' | 'yMeal' | 'yOgiri'
   ) => {
     if (stackedPoints.length < 2) return '';
 
@@ -289,7 +299,8 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
   const pathInput = useMemo(() => buildStackedAreaD('yInput', 'yQuiz'), [stackedPoints]);
   const pathTraining = useMemo(() => buildStackedAreaD('yTraining', 'yInput'), [stackedPoints]);
   const pathMeal = useMemo(() => buildStackedAreaD('yMeal', 'yTraining'), [stackedPoints]);
-  const pathBonus = useMemo(() => buildStackedAreaD('yBonus', 'yMeal'), [stackedPoints]);
+  const pathOgiri = useMemo(() => buildStackedAreaD('yOgiri', 'yMeal'), [stackedPoints]);
+  const pathBonus = useMemo(() => buildStackedAreaD('yBonus', 'yOgiri'), [stackedPoints]);
 
   // Overall top line path
   const lineTopPath = useMemo(() => {
@@ -396,6 +407,10 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
             <span className="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block shadow-glow-gold" />
             <span className="text-amber-300">🍚 食事</span>
           </div>
+          <div className="flex items-center gap-1.5 bg-fuchsia-950/40 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-xl border border-fuchsia-500/30">
+            <span className="w-2.5 h-2.5 rounded-full bg-fuchsia-400 inline-block" />
+            <span className="text-fuchsia-300">🎭 大喜利</span>
+          </div>
           <div className="flex items-center gap-1.5 bg-rose-950/40 px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-xl border border-rose-500/30">
             <span className="w-2.5 h-2.5 rounded-full bg-rose-400 inline-block shadow-glow-rose" />
             <span className="text-rose-300">🎁 ボーナス</span>
@@ -430,6 +445,11 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
               <linearGradient id="gradMeal" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.85" />
                 <stop offset="100%" stopColor="#d97706" stopOpacity="0.45" />
+              </linearGradient>
+              {/* Ogiri Gradient (Fuchsia) */}
+              <linearGradient id="gradOgiri" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#e879f9" stopOpacity="0.85" />
+                <stop offset="100%" stopColor="#a21caf" stopOpacity="0.45" />
               </linearGradient>
               {/* Bonus Gradient (Rose) */}
               <linearGradient id="gradBonus" x1="0" y1="0" x2="0" y2="1">
@@ -489,7 +509,14 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
               className="transition-all duration-500 ease-out opacity-90 hover:opacity-100"
             />
 
-            {/* Layer 4: Bonus Stacked Area (Rose) */}
+            {/* Layer 4: Ogiri Stacked Area (Fuchsia) */}
+            <path
+              d={pathOgiri}
+              fill="url(#gradOgiri)"
+              className="transition-all duration-500 ease-out opacity-90 hover:opacity-100"
+            />
+
+            {/* Layer 5: Bonus Stacked Area (Rose) */}
             <path
               d={pathBonus}
               fill="url(#gradBonus)"
@@ -604,6 +631,12 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
                     <span className="font-bold">+{stackedPoints[hoverIndex].data.meal} pt</span>
                   </div>
                 )}
+                {stackedPoints[hoverIndex].data.ogiri > 0 && (
+                  <div className="flex justify-between items-center text-fuchsia-400">
+                    <span>🎭 大喜利:</span>
+                    <span className="font-bold">+{stackedPoints[hoverIndex].data.ogiri} pt</span>
+                  </div>
+                )}
                 {stackedPoints[hoverIndex].data.bonus > 0 && (
                   <div className="flex justify-between items-center text-rose-300">
                     <span>🎁 ボーナス:</span>
@@ -703,6 +736,11 @@ export const DailyChart: React.FC<DailyChartProps> = ({ actionLogs, userId, dail
               {selectedDayData.meal > 0 && (
                 <span className="bg-amber-950/60 text-amber-300 border border-amber-500/30 px-2.5 py-1 rounded-xl">
                   🍚 食事 +{selectedDayData.meal}pt
+                </span>
+              )}
+              {selectedDayData.ogiri > 0 && (
+                <span className="bg-purple-950/60 text-purple-300 border border-purple-500/30 px-2.5 py-1 rounded-xl">
+                  🎭 大喜利 +{selectedDayData.ogiri}pt
                 </span>
               )}
               {selectedDayData.bonus > 0 && (

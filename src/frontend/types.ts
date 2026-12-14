@@ -148,7 +148,7 @@ export interface ActionLog {
   user_name?: string;
   // 'quiz' is written by POST /api/quizzes/answer, 'bonus' by the streak /
   // volume milestone payouts in updateStreaks; 'study' is legacy data; 'parent_adjustment' is parent manual adjustment
-  category: 'quiz' | 'bonus' | 'study' | 'input_book' | 'input_manga' | 'input_movie' | 'input_drama' | 'training' | 'housework' | 'eat_rice' | 'eat_meat' | 'parent_adjustment';
+  category: 'quiz' | 'bonus' | 'study' | 'input_book' | 'input_manga' | 'input_movie' | 'input_drama' | 'training' | 'housework' | 'eat_rice' | 'eat_meat' | 'ogiri' | 'parent_adjustment';
   title_or_menu: string;
   review_text?: string;
   earned_points: number;
@@ -159,7 +159,7 @@ export interface ActionLog {
 }
 
 export interface InsightCategoryItem {
-  group: 'quiz' | 'training' | 'housework' | 'input' | 'meal' | 'bonus';
+  group: 'quiz' | 'training' | 'housework' | 'input' | 'meal' | 'ogiri' | 'bonus';
   label: string;
   points: number;
   count: number;
@@ -240,6 +240,7 @@ export interface DailyStatItem {
   input: number;
   training: number;
   meal: number;
+  ogiri?: number;
   bonus: number;
   total: number;
 }

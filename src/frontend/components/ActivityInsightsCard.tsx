@@ -15,6 +15,7 @@ const GROUP_STYLES: Record<string, { color: string; dot: string; tab: string; ct
   housework: { color: '#047857', dot: 'bg-emerald-700', tab: 'housework', cta: '家事を手伝う' },
   input: { color: '#7c3aed', dot: 'bg-violet-600', tab: 'input_book', cta: '読書・映画を記録' },
   meal: { color: '#b45309', dot: 'bg-amber-700', tab: 'eat_rice', cta: '食事を記録する' },
+  ogiri: { color: '#a21caf', dot: 'bg-fuchsia-700', tab: 'ogiri', cta: '大喜利に挑戦する' },
   bonus: { color: '#be185d', dot: 'bg-pink-700', tab: 'quiz', cta: 'ボーナスを狙う' },
 };
 

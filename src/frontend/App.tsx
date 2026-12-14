@@ -4,6 +4,7 @@ import { LoginSelectScreen } from './components/LoginSelectScreen';
 import { Header } from './components/Header';
 import { Dashboard } from './components/Dashboard';
 import { QuizQuest } from './components/QuizQuest';
+import { OgiriQuest } from './components/OgiriQuest';
 import { WishlistSection } from './components/WishlistSection';
 import { TrainingModal } from './components/TrainingModal';
 import { InputReviewModal } from './components/InputReviewModal';
@@ -38,8 +39,8 @@ export const App: React.FC = () => {
   const [userSummary, setUserSummary] = useState<UserSummary | null>(null);
   const [dailyStats, setDailyStats] = useState<DailyStatItem[]>([]);
 
-  // Full 9-Menu Swipe Cycle Loop: Home -> Quiz -> Read/Movie -> Training -> Eat -> Housework -> History -> Wishlist -> Rivals -> Home
-  const TAB_CYCLE = useMemo(() => ['dashboard', 'quiz', 'input_book', 'training', 'eat_rice', 'housework', 'action-logs', 'wishlist', 'rivals'], []);
+  // Full 10-Menu Swipe Cycle Loop: Home -> Quiz -> Ogiri -> Read/Movie -> Training -> Eat -> Housework -> History -> Wishlist -> Rivals -> Home
+  const TAB_CYCLE = useMemo(() => ['dashboard', 'quiz', 'ogiri', 'input_book', 'training', 'eat_rice', 'housework', 'action-logs', 'wishlist', 'rivals'], []);
 
   const handleSwipeTab = useCallback((direction: 'next' | 'prev') => {
     if (isParentMode || !currentUser) return;
@@ -481,6 +482,14 @@ export const App: React.FC = () => {
                   currentUser={currentUser}
                   onPointsUpdate={handlePointsUpdate}
                   onGachaResult={setGachaResult}
+                />
+              )}
+
+              {activeTab === 'ogiri' && currentUser && (
+                <OgiriQuest
+                  currentUser={currentUser}
+                  onPointsUpdate={handlePointsUpdate}
+                  onActionSuccess={handleActionSuccess}
                 />
               )}
 

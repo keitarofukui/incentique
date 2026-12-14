@@ -192,6 +192,18 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
 
             <button
+              ref={activeTab === 'ogiri' ? activeBtnRef : null}
+              onClick={() => setActiveTab('ogiri')}
+              className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 ${
+                activeTab === 'ogiri'
+                  ? 'bg-fuchsia-700 text-white keep-white border-2 border-fuchsia-800 shadow-sm font-black'
+                  : 'text-fuchsia-800 hover:bg-fuchsia-100 bg-fuchsia-50 border border-fuchsia-300'
+              }`}
+            >
+              <span>🎭 大喜利</span>
+            </button>
+
+            <button
               ref={activeTab === 'input_book' ? activeBtnRef : null}
               onClick={() => onOpenInputReviewModal('input_book')}
               className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all whitespace-nowrap flex items-center gap-1 shrink-0 ${
