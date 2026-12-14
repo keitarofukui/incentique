@@ -68,7 +68,9 @@ export async function scoreBattleAnswer(params: {
     systemInstruction,
     userText,
     temperature: OGIRI_INFERENCE_CONFIG.PRIMARY_SCORE_TEMPERATURE,
-    thinkingLevel: OGIRI_INFERENCE_CONFIG.PRIMARY_THINKING_LEVEL,
+    ...(OGIRI_INFERENCE_CONFIG.PRIMARY_THINKING_LEVEL
+      ? { thinkingLevel: OGIRI_INFERENCE_CONFIG.PRIMARY_THINKING_LEVEL }
+      : {}),
   });
 
   const primaryNorm = parseAndNormalizeScore(primaryRes.data, params.modeType);

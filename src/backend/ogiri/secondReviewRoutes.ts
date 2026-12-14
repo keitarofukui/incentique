@@ -148,7 +148,7 @@ export function registerSecondReviewRoutes(
         modeTypeMatched: normalized.modeTypeMatched,
         feedback: normalized.feedback,
         betaExample: normalized.betaExample,
-        brushupText: showBrushup ? normalized.brushupText : null,
+        brushupText: showBrushup && normalized.brushupText ? normalized.brushupText : null,
         assistFlag,
         pointsAwarded: pointBreakdown.totalAwarded,
         pointBreakdown,

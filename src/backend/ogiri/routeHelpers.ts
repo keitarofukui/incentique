@@ -67,7 +67,7 @@ export function buildAnswerResultFromDbRow(
     modeTypeMatched: Number(row.mode_type_matched) === 1,
     feedback: safeJsonParse(String(row.feedback_json), []),
     betaExample: String(row.beta_example || ''),
-    brushupText: showBrushup ? String(row.brushup_text || '') : null,
+    brushupText: showBrushup && row.brushup_text ? String(row.brushup_text) : null,
     assistFlag,
     pointsAwarded: Number(row.points_awarded) || 0,
     pointBreakdown: safeJsonParse<OgiriPointBreakdown>(String(row.point_breakdown_json), {

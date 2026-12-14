@@ -6,14 +6,16 @@ import {
   OgiriHistoryItem,
   OgiriTechniqueId,
 } from '../../shared/ogiriTypes';
-import { OGIRI_RULES } from './config';
+import { OGIRI_MODELS, OGIRI_RULES } from './config';
+import { callGeminiJson } from './geminiClient';
+import { buildBrushupHintRequest } from './prompts';
 import { OgiriBindings, safeJsonParse } from './routeHelpers';
 
 export function registerHallOfFameAndHistoryRoutes(
   router: Hono<{ Bindings: OgiriBindings }>
 ): void {
   /**
-   * 4. ヒント（ブラッシュアップ完成文）を閲覧する
+   * 4. ヒント（ブラッシュアップ完成文）を閲覧する（未生成ならオンデマンド生成して保存）
    */
   router.post(`${API_ROUTES.OGIRI_ANSWERS}/:id/reveal-hint`, async (c) => {
     try {
@@ -25,13 +27,64 @@ export function registerHallOfFameAndHistoryRoutes(
       }
 
       const answer = await c.env.DB.prepare(
-        'SELECT id, prompt_id, user_id, brushup_text FROM ogiri_answers WHERE id = ?'
+        `SELECT a.id, a.prompt_id, a.user_id, a.answer_text, a.brushup_text, a.feedback_json, p.prompt_text
+         FROM ogiri_answers a
+         JOIN ogiri_prompts p ON a.prompt_id = p.id
+         WHERE a.id = ?`
       )
         .bind(answerId)
-        .first<{ id: string; prompt_id: string; user_id: string; brushup_text: string }>();
+        .first<{
+          id: string;
+          prompt_id: string;
+          user_id: string;
+          answer_text: string;
+          brushup_text: string;
+          feedback_json: string;
+          prompt_text: string;
+        }>();
 
       if (!answer || answer.user_id !== userId) {
         return c.json({ success: false, error: '回答が見つかりません' }, 404);
+      }
+
+      let brushupText = String(answer.brushup_text || '').trim();
+      if (!brushupText) {
+        const apiKey = c.env.GEMINI_API_KEY;
+        if (!apiKey) {
+          return c.json({ success: false, error: 'GEMINI_API_KEY is not configured' }, 500);
+        }
+
+        const feedbacks = safeJsonParse<Array<{ item?: string; advice?: string }>>(
+          String(answer.feedback_json || '[]'),
+          []
+        );
+        const feedbackSummary = feedbacks
+          .map((f) => [f.item, f.advice].filter(Boolean).join(': '))
+          .filter(Boolean)
+          .join(' / ');
+
+        const { systemInstruction, userText } = buildBrushupHintRequest({
+          promptText: answer.prompt_text,
+          answerText: answer.answer_text,
+          feedbackSummary,
+        });
+
+        const { data } = await callGeminiJson<{ brushup?: string }>({
+          apiKey,
+          model: OGIRI_MODELS.PROMPT,
+          systemInstruction,
+          userText,
+          temperature: 0.7,
+        });
+
+        brushupText = String(data.brushup || '').trim();
+        if (!brushupText) {
+          return c.json({ success: false, error: 'ヒント完成文の生成に失敗しました' }, 502);
+        }
+
+        await c.env.DB.prepare('UPDATE ogiri_answers SET brushup_text = ? WHERE id = ?')
+          .bind(brushupText, answer.id)
+          .run();
       }
 
       await c.env.DB.prepare('UPDATE ogiri_prompts SET hint_revealed = 1 WHERE id = ?')
@@ -40,11 +93,11 @@ export function registerHallOfFameAndHistoryRoutes(
 
       return c.json({
         success: true,
-        brushupText: answer.brushup_text || '',
+        brushupText,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      return c.json({ success: false, error: msg }, 500);
+      return c.json({ success: false, error: msg }, 502);
     }
   });
 

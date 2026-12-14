@@ -8,6 +8,7 @@ import {
 import { OGIRI_INFERENCE_CONFIG, OGIRI_MODELS } from './config';
 import {
   callGeminiJson,
+  isDuplicateOrNearDuplicate,
   normalizeAnswerText,
   parseAndNormalizeScore,
 } from './geminiClient';
@@ -175,6 +176,27 @@ export function registerPromptAndScoreRoutes(
         return c.json({ success: false, error: 'お題が見つかりません' }, 404);
       }
 
+      const normalizedAnswer = normalizeAnswerText(answerText);
+      const recentAnswersRes = await c.env.DB.prepare(
+        `SELECT normalized_answer
+         FROM ogiri_answers
+         WHERE user_id = ? AND review_status = 'completed'
+         ORDER BY created_at DESC LIMIT 40`
+      )
+        .bind(userId)
+        .all<{ normalized_answer: string }>();
+
+      const recentNorms = (recentAnswersRes.results || []).map((r) => r.normalized_answer);
+      if (isDuplicateOrNearDuplicate(normalizedAnswer, recentNorms)) {
+        return c.json(
+          {
+            success: false,
+            error: '同じまたはほぼ同じ回答が直近にあります。少し切り口を変えて挑戦してみよう！',
+          },
+          400
+        );
+      }
+
       const requestedModeType =
         promptRow.mode_type && VALID_TECHNIQUE_SET.has(promptRow.mode_type)
           ? (promptRow.mode_type as OgiriTechniqueId)
@@ -190,12 +212,13 @@ export function registerPromptAndScoreRoutes(
           modeType: requestedModeType,
         }),
         temperature: OGIRI_INFERENCE_CONFIG.PRIMARY_SCORE_TEMPERATURE,
-        thinkingLevel: OGIRI_INFERENCE_CONFIG.PRIMARY_THINKING_LEVEL,
+        ...(OGIRI_INFERENCE_CONFIG.PRIMARY_THINKING_LEVEL
+          ? { thinkingLevel: OGIRI_INFERENCE_CONFIG.PRIMARY_THINKING_LEVEL }
+          : {}),
       });
 
       const normalized = parseAndNormalizeScore(data, requestedModeType);
       const assistFlag = promptRow.hint_revealed === 1 ? 1 : 0;
-      const normalizedAnswer = normalizeAnswerText(answerText);
       const answerId = 'oga_' + Date.now() + '_' + Math.random().toString(36).substring(2, 7);
 
       if (normalized.scoreTotal >= OGIRI_INFERENCE_CONFIG.SECOND_REVIEW_THRESHOLD) {
@@ -287,7 +310,7 @@ export function registerPromptAndScoreRoutes(
         modeTypeMatched: normalized.modeTypeMatched,
         feedback: normalized.feedback,
         betaExample: normalized.betaExample,
-        brushupText: showBrushup ? normalized.brushupText : null,
+        brushupText: showBrushup && normalized.brushupText ? normalized.brushupText : null,
         assistFlag: assistFlag === 1,
         pointsAwarded: pointBreakdown.totalAwarded,
         pointBreakdown,

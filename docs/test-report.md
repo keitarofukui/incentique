@@ -1,9 +1,9 @@
 # テスト & QA検証レポート: 大喜利追加に伴うシステム全体の整合性修正
 
 - 作成日時: 2026-12-14 19:25
-- 更新日時: 2026-12-14 20:17（89点以下1日最大200pt上限設定・結果カード/案内文UI反映）
+- 更新日時: 2026-12-15 06:30（大喜利AIコスト削減：gemini-3.5-flash-lite切替・思考OFF・ヒント後出し・重複前判定）
 - 対象リポジトリ/ブランチ: game / main
-- 対象コミット: 6b324a5（＋89点以下1日最大200pt上限設定・UI反映）
+- 対象コミット: cb06a3f（＋大喜利AIコスト削減実装一式）
 - トピック: ogiri-system-consistency
 - 上流 Artifact: docs/test-report-ogiri-battle.md（対象コミット: d06ef02）
 - トラック: ミドル
@@ -16,6 +16,7 @@
 - **改訂履歴**: 2026-12-14 20:04 「同じメンバーで次の1問！」重複生成防止・全員同一ルーム合流機能（`0007_ogiri_battle_rematch.sql`＋`POST /api/ogiri/battles/:id/rematch` 原子ロック＋他メンバー押下時ロック/合流ボタン）の検証を追記（`[EV-8]`）。
 - **改訂履歴**: 2026-12-14 20:13 全員同期「開票・集計中（`revealing`）」アニメ表示・同時 `advance` 原子ロック・1.5〜2秒ポーリング・未提出メンバー確認・`UpdateAvailableBanner` 60秒定期更新チェックの検証を追記（`[EV-9]`）。
 - **改訂履歴**: 2026-12-14 20:17 大喜利89点以下 1日最大200pt上限設定（`OGIRI_RULES.DAILY_UNDER_90_CAP = 200`、90点以上ジャックポットは上限外）および結果カード通常枠表示・各案内文UI更新の検証を追記（`[EV-10]`）。
+- **改訂履歴**: 2026-12-15 06:30 大喜利AIコスト削減（`SCORE_PRIMARY` を `gemini-3.5-flash-lite` へ変更・`PRIMARY_THINKING_LEVEL` 無効化・プロンプト圧縮＆ヒント完成文オンデマンド生成・重複回答のAI採点前ブロック）の10回答キャリブレーション・本番E2E検証を追記（`[EV-11]`）。
 
 ## 2. 判定サマリー
 | AC | 受け入れ基準 | 判定 | 根拠 |
@@ -165,3 +166,20 @@ HEAD check -> HTTP_HOME:200
 - **観測:** `OgiriPromptControls` に `60点未満 1pt / 60点台 3pt / 70点台 5pt / 80点台 10pt / 90〜94点 50pt / 95点以上 100pt（89点以下 1日最大200pt／90点以上は上限外）`、`StreakBonusInfo` に `89点以下の積み上げは1日最大 200pt、90点以上は上限外のジャックポットです（回数無制限・同じ回答の連投は0pt）。` がいずれも崩れなく表示された。
 - **Console:** エラー 0 件。
 【実測】`[EV-10]` 大喜利89点以下 1日最大200pt上限設定（90点以上上限外）および本番 UI 反映・Console エラー 0 件を確認した。
+
+## 13. 改訂追記：大喜利AIコスト削減（gemini-3.5-flash-lite切替・思考トークン削減・ヒント後出し生成・重複前チェック）（2026-12-15 06:30）
+### [EV-11] 10回答キャリブレーション・鮮度確認・ビルド/デプロイ・本番API E2E検証
+```text
+$ git diff d06ef02..HEAD --stat
+ 33 files changed, 1238 insertions(+), 230 deletions(-)
+$ npx tsc --noEmit -> 0 errors
+$ node tools/test_ogiri_calibration.mjs
+モデル: gemini-3.5-flash-lite (thinking=OFF)
+平均点: 57.5点 / 80点以上: 3件 (#6=82, #7=82, #10=82) / 90点以上: 0件
+キャップ: #2=45点, #3=47点 / 最大ブレ: ±5点 / 平均応答: 1270ms
+平均トークン: 入力=1416, 出力=272 (推定単価: 約0.171円/回) -> 総合判定: PASS
+$ npm run deploy -> Current Version ID: 58e63c24-8bce-4042-b790-fdbc0339ad98
+HEAD check -> HTTP_HOME:200
+LIVE_API_E2E -> SCORE1:200 (model=gemini-3.5-flash-lite, brushupText=null, pts=3) / SCORE_DUP_PRECHECK:400 / REVEAL_HINT:200 (len=27) / CLEANUP_TEMP_USER:200 (remote leftover=0)
+```
+【実測】`[EV-11]` 10回答キャリブレーション（平均57.5点・推定単価約0.171円/回・応答1270ms）、重複回答のAI呼び出し前拒否（HTTP 400）、ヒント完成文オンデマンド生成（HTTP 200）、およびテストユーザー完全削除を確認した。

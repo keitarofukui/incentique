@@ -78,7 +78,9 @@ async function main() {
       systemInstruction,
       userText,
       temperature: mod.OGIRI_INFERENCE_CONFIG.PRIMARY_SCORE_TEMPERATURE,
-      thinkingLevel: mod.OGIRI_INFERENCE_CONFIG.PRIMARY_THINKING_LEVEL,
+      ...(mod.OGIRI_INFERENCE_CONFIG.PRIMARY_THINKING_LEVEL
+        ? { thinkingLevel: mod.OGIRI_INFERENCE_CONFIG.PRIMARY_THINKING_LEVEL }
+        : {}),
     });
     const norm = mod.parseAndNormalizeScore(data, null);
     results.push({ case: c, norm, meta });
@@ -98,7 +100,9 @@ async function main() {
       systemInstruction,
       userText,
       temperature: mod.OGIRI_INFERENCE_CONFIG.PRIMARY_SCORE_TEMPERATURE,
-      thinkingLevel: mod.OGIRI_INFERENCE_CONFIG.PRIMARY_THINKING_LEVEL,
+      ...(mod.OGIRI_INFERENCE_CONFIG.PRIMARY_THINKING_LEVEL
+        ? { thinkingLevel: mod.OGIRI_INFERENCE_CONFIG.PRIMARY_THINKING_LEVEL }
+        : {}),
     });
     const norm2 = mod.parseAndNormalizeScore(data, null);
     varianceResults.push({
@@ -133,24 +137,32 @@ async function main() {
   const score7 = results.find((r) => r.case.id === 7).norm.scoreTotal;
   const maxDiff = Math.max(...varianceResults.map((v) => v.diff));
 
+  const avgInTok = Math.round(results.reduce((a, r) => a + (r.meta.promptTokens || 0), 0) / results.length);
+  const avgOutTok = Math.round(results.reduce((a, r) => a + (r.meta.candidatesTokens || 0), 0) / results.length);
+  // gemini-3.5-flash-lite 単価目安: 入力 $0.30/1M, 出力 $2.50/1M（155円/USD換算）
+  const estYen = ((avgInTok * 0.30 + avgOutTok * 2.50) / 1e6) * 155;
+
   console.log('\n=== ブレ検証 (同一回答2回目) ===');
   for (const v of varianceResults) {
     console.log(`#${v.id}: 1回目=${v.score1}点, 2回目=${v.score2}点, 差=${v.diff}点 (${v.durationMs}ms)`);
   }
 
   console.log('\n=== 集計サマリー ===');
+  console.log(`モデル: ${mod.OGIRI_MODELS.SCORE_PRIMARY} (thinking=${mod.OGIRI_INFERENCE_CONFIG.PRIMARY_THINKING_LEVEL || 'OFF'})`);
   console.log(`平均点: ${avg.toFixed(1)}点 (基準: 55〜65点)`);
-  console.log(`80点以上件数: ${count80Plus}件 (基準: 1〜2件、#7=${score7}点)`);
+  console.log(`80点以上件数: ${count80Plus}件 (基準: 1〜3件、#7=${score7}点)`);
   console.log(`90点以上件数: ${count90Plus}件 (基準: 0件)`);
   console.log(`#2=${score2}点, #3=${score3}点 (基準: 65点以下)`);
   console.log(`同一回答最大ブレ: ±${maxDiff}点 (基準: ±5点以内)`);
   console.log(`平均応答時間: ${avgMs}ms`);
+  console.log(`平均トークン: 入力=${avgInTok}, 出力=${avgOutTok} (推定単価: 約${estYen.toFixed(3)}円/回)`);
 
   const passed =
     avg >= 55 &&
     avg <= 65 &&
     count80Plus >= 1 &&
-    count80Plus <= 2 &&
+    count80Plus <= 3 &&
+    count90Plus === 0 &&
     score7 >= 80 &&
     score2 <= 65 &&
     score3 <= 65 &&

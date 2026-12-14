@@ -4,15 +4,15 @@
  */
 export const OGIRI_MODELS = {
   PROMPT: 'gemini-3.1-flash-lite',
-  SCORE_PRIMARY: 'gemini-3.8-flash',
+  SCORE_PRIMARY: 'gemini-3.5-flash-lite',
   SCORE_SECOND_REVIEW: 'gemini-3.1-pro-preview',
 } as const;
 
 export const OGIRI_INFERENCE_CONFIG = {
   PROMPT_TEMPERATURE: 1.0,
   PRIMARY_SCORE_TEMPERATURE: 0.25,
-  // gemini-3.8-flash は MINIMAL 非対応（400エラー）のため MEDIUM を固定使用
-  PRIMARY_THINKING_LEVEL: 'MEDIUM' as const,
+  // 採点コスト削減のため thinking なし（既定）で運用。必要時のみ 'LOW' | 'MEDIUM' | 'HIGH' を指定
+  PRIMARY_THINKING_LEVEL: undefined as 'LOW' | 'MEDIUM' | 'HIGH' | undefined,
   SECOND_REVIEW_TEMPERATURE: 0.2,
   SECOND_REVIEW_THRESHOLD: 88,
 } as const;
