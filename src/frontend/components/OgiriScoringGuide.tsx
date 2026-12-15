@@ -201,7 +201,7 @@ export const OgiriScoringGuide: React.FC<OgiriScoringGuideProps> = ({ onClose })
             89点以下の積み上げは <strong className="text-slate-900">1日最大 200pt</strong>（朝4時区切り）、90点以上は上限外のジャックポットです。
           </li>
           <li>
-            書き直しは前回最高点を超えた場合のみ段階差分を付与。同じ・ほぼ同じ回答の連投は0pt、完成文ヒント閲覧後の回答は殿堂入り対象外です。
+            書き直しは前回最高点を超えた場合のみ段階差分を付与。同じ・ほぼ同じ回答の連投は0pt、完成文ヒントを見たお題はその場で終了（「次のお題」へ）となります。
           </li>
         </ul>
       </div>

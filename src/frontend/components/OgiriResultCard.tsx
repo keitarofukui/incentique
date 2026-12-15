@@ -16,6 +16,7 @@ import {
 
 interface OgiriResultCardProps {
   result: OgiriAnswerResult;
+  hintRevealed: boolean;
   revealedBrushup: string | null;
   isRevealingHint: boolean;
   isPostingHof: boolean;
@@ -46,6 +47,7 @@ const getScoreBarColor = (score: number) => {
 
 export const OgiriResultCard: React.FC<OgiriResultCardProps> = ({
   result,
+  hintRevealed,
   revealedBrushup,
   isRevealingHint,
   isPostingHof,
@@ -57,6 +59,7 @@ export const OgiriResultCard: React.FC<OgiriResultCardProps> = ({
   onAnotherAnswer,
   onRewriteWithFeedback,
 }) => {
+  const isPromptEnded = hintRevealed || revealedBrushup !== null;
   const rankBadgeClass =
     result.scoreTotal >= 90
       ? 'bg-amber-100 text-amber-900 border-amber-400'
@@ -251,7 +254,7 @@ export const OgiriResultCard: React.FC<OgiriResultCardProps> = ({
         )}
       </div>
 
-      {/* ブラッシュアップ完成文（デフォルト非表示、書き直し後またはヒント押下で表示） */}
+      {/* ブラッシュアップ完成文（デフォルト非表示、閲覧後はそのお題は終了） */}
       {revealedBrushup !== null ? (
         <div className="p-4 rounded-xl bg-amber-50 border border-amber-300 space-y-1">
           <div className="text-xs font-black text-amber-900 flex items-center gap-1.5">
@@ -259,13 +262,16 @@ export const OgiriResultCard: React.FC<OgiriResultCardProps> = ({
             <span>✨ ブラッシュアップ完成文</span>
           </div>
           <p className="text-sm font-black text-slate-900">「{revealedBrushup}」</p>
+          <p className="text-[11px] text-amber-900 font-bold pt-1">
+            ※お手本を確認したため、このお題は終了です。「次のお題」に挑戦しよう！
+          </p>
         </div>
       ) : (
         <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
           <div className="text-xs text-slate-700">
             <span className="font-black text-slate-900">ブラッシュアップ完成文（ヒント）</span>
             <span className="block text-[11px] text-slate-600">
-              ※見る前に自分で書き直すこともできます。ヒントを見るとこのお題の以降は「アシスト有」となり殿堂対象外になります。
+              ※完成文（お手本）を見ると、このお題は終了となり「次のお題」へ進みます。先に自分で書き直したい場合は下のボタンを使ってね！
             </span>
           </div>
           <button
@@ -291,22 +297,26 @@ export const OgiriResultCard: React.FC<OgiriResultCardProps> = ({
           <ArrowRight className="w-4 h-4" />
           <span>次のお題</span>
         </button>
-        <button
-          type="button"
-          onClick={onAnotherAnswer}
-          className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-black text-xs sm:text-sm flex items-center gap-1.5"
-        >
-          <RotateCcw className="w-4 h-4" />
-          <span>同じお題でもう一答</span>
-        </button>
-        <button
-          type="button"
-          onClick={onRewriteWithFeedback}
-          className="px-4 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 font-black text-xs sm:text-sm flex items-center gap-1.5"
-        >
-          <Edit3 className="w-4 h-4" />
-          <span>添削を見て書き直す</span>
-        </button>
+        {!isPromptEnded && (
+          <>
+            <button
+              type="button"
+              onClick={onAnotherAnswer}
+              className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-100 border border-slate-300 text-slate-800 font-black text-xs sm:text-sm flex items-center gap-1.5"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>同じお題でもう一答</span>
+            </button>
+            <button
+              type="button"
+              onClick={onRewriteWithFeedback}
+              className="px-4 py-2.5 rounded-xl bg-sky-50 hover:bg-sky-100 border border-sky-300 text-sky-900 font-black text-xs sm:text-sm flex items-center gap-1.5"
+            >
+              <Edit3 className="w-4 h-4" />
+              <span>添削を見て書き直す</span>
+            </button>
+          </>
+        )}
       </div>
     </div>
   );

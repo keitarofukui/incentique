@@ -177,6 +177,15 @@ export function registerPromptAndScoreRoutes(
       if (!promptRow || promptRow.user_id !== userId) {
         return c.json({ success: false, error: 'お題が見つかりません' }, 404);
       }
+      if (promptRow.hint_revealed === 1) {
+        return c.json(
+          {
+            success: false,
+            error: '完成文ヒントを見たお題は終了しています。「次のお題」へ進もう！',
+          },
+          400
+        );
+      }
 
       const normalizedAnswer = normalizeAnswerText(answerText);
       const recentAnswersRes = await c.env.DB.prepare(

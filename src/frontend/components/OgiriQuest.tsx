@@ -208,6 +208,7 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
   };
 
   const handleAnotherAnswer = () => {
+    if (currentPrompt?.hintRevealed || revealedBrushup !== null) return;
     setResult(null);
     setRevealedBrushup(null);
     setParentAnswerId(null);
@@ -217,7 +218,7 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
   };
 
   const handleRewriteWithFeedback = () => {
-    if (!result) return;
+    if (!result || currentPrompt?.hintRevealed || revealedBrushup !== null) return;
     setParentAnswerId(result.answerId);
     setAnswerText(result.answerText);
     setResult(null);
@@ -395,6 +396,7 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
           {result && (
             <OgiriResultCard
               result={result}
+              hintRevealed={Boolean(currentPrompt?.hintRevealed)}
               revealedBrushup={revealedBrushup}
               isRevealingHint={isRevealingHint}
               isPostingHof={isPostingHof}

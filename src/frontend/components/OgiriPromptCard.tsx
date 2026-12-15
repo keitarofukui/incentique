@@ -73,7 +73,7 @@ export const OgiriPromptCard: React.FC<OgiriPromptCardProps> = ({
         </span>
         {currentPrompt.hintRevealed && (
           <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">
-            📝 参考記録（ヒント閲覧済・最高点/殿堂対象外）
+            お手本確認済（このお題は終了）
           </span>
         )}
       </div>
@@ -94,7 +94,7 @@ export const OgiriPromptCard: React.FC<OgiriPromptCardProps> = ({
         </div>
       )}
 
-      {!hasResult && !pendingSecondReview && (
+      {!hasResult && !pendingSecondReview && !currentPrompt.hintRevealed && (
         <form onSubmit={onSubmitAnswer} className="space-y-3">
           {parentAnswerId && (
             <div className="p-2.5 rounded-xl bg-sky-50 border border-sky-200 text-xs font-bold text-sky-900 flex items-center justify-between gap-2">
