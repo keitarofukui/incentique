@@ -1,5 +1,5 @@
-import React from 'react';
-import { AlertTriangle, BookOpen, Trophy, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { AlertTriangle, BookOpen, Dumbbell, Sparkles, Trophy, X } from 'lucide-react';
 
 interface OgiriScoringGuideProps {
   onClose: () => void;
@@ -50,10 +50,39 @@ const RANK_TIERS = [
   { range: '59点以下', rank: '伸びしろ', pts: '1pt', note: '' },
 ] as const;
 
+const BASE_DRILLS = [
+  {
+    title: '① 「1歩目封印」ドリル（連想の深度）',
+    aim: '誰でも最初に浮かぶベタ（例：ヒーロー→「強い」「空を飛ぶ」）を強制的に捨て、2歩目・3歩目の連想へ潜る。',
+    how: '回答欄の「🔒 1歩目封印モード」をONにして、最初に出た単語を最大3つNGワード登録してから答える。',
+  },
+  {
+    title: '② 「時制・視点スライド」ドリル（切り口）',
+    aim: '正面から答えず、時間を前後させたり周囲の小物・他人の目線にズラして独自性を出す。',
+    how: '1つのお題で「過去（起きる前の準備）」「未来（終わった後の片付け・反省会）」「小物・背景」「第三者（通行人・家族）」の4枠から探す。',
+  },
+  {
+    title: '③ 「形容詞禁止・1カット変換」ドリル（情景喚起）',
+    aim: '「小さい」「弱い」「頼りない」「きつい」などの属性説明を封印し、一発で絵が浮かぶ行動・セリフに変える。',
+    how: '例：「頼りない」→「大事な会議中ずっとスマホの占いを見ている」のように具体的な1コマへ変換する。',
+  },
+] as const;
+
+const TECHNIQUE_DRILLS = [
+  { name: '要素の調合・二重掛け', chars: '15〜25字', rule: 'お題の2要素を「1つの慣用句・専門用語」に同時に掛ける' },
+  { name: '視点・時制のズラし', chars: '15〜25字', rule: '主語を直接使わず、小物・背景や「終わった後」の視点だけで答える' },
+  { name: '語感・リズム・言い換え', chars: '3〜10字', rule: '説明を全カット。体言止めやリズムの良い極短ワードで切る' },
+  { name: 'リアリティ・人間観察', chars: '20〜30字', rule: '敬語や日常の会話・細かい生活感のフォーマットでリアルに刺す' },
+  { name: '情景喚起・ストーリー圧縮', chars: '20〜25字', rule: '具体的な固有名詞・数字を最低1つ入れ、前後が浮かぶ「1コマ」を描く' },
+  { name: '前提の逆転', chars: '15〜25字', rule: 'お題の「当たり前」を1つ言語化し、それを真逆にして答える' },
+] as const;
+
 /**
  * 大喜利 AI採点 Ver.2.0 の5項目ルーブリック・減点キャップ・ポイント表を案内する開閉パネル。
  */
 export const OgiriScoringGuide: React.FC<OgiriScoringGuideProps> = ({ onClose }) => {
+  const [guideTab, setGuideTab] = useState<'rubric' | 'training'>('rubric');
+
   return (
     <div className="bg-white border border-indigo-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4 animate-fade-in">
       {/* ヘッダー */}
@@ -61,7 +90,7 @@ export const OgiriScoringGuide: React.FC<OgiriScoringGuideProps> = ({ onClose })
         <div className="space-y-1">
           <h3 className="text-sm sm:text-base font-black text-slate-900 flex items-center gap-1.5">
             <BookOpen className="w-4 h-4 text-indigo-700 shrink-0" />
-            <span>📖 AI採点 Ver.2.0 の評価ポイント＆高得点のコツ</span>
+            <span>📖 AI採点 Ver.2.0 ＆ 思考トレーニング指南書</span>
           </h3>
           <p className="text-xs text-slate-600 leading-relaxed">
             採点は厳しめ基準です（平均 55〜65点・70点で良回答・80点以上は上位1割・90点以上は殿堂級）。80点以上は上位AIによる最終審査で最終スコアが確定します。
@@ -76,6 +105,31 @@ export const OgiriScoringGuide: React.FC<OgiriScoringGuideProps> = ({ onClose })
           <span>閉じる</span>
         </button>
       </div>
+
+      {/* タブ切替 */}
+      <div className="grid grid-cols-2 gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-300">
+        <button
+          type="button"
+          onClick={() => setGuideTab('rubric')}
+          className={`px-2.5 py-2 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-1 ${
+            guideTab === 'rubric' ? 'bg-indigo-700 text-white keep-white shadow-sm' : 'text-slate-700 hover:text-slate-900'
+          }`}
+        >
+          <span>📊 採点基準・ポイント</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setGuideTab('training')}
+          className={`px-2.5 py-2 rounded-lg text-xs font-black transition-all flex items-center justify-center gap-1 ${
+            guideTab === 'training' ? 'bg-fuchsia-700 text-white keep-white shadow-sm' : 'text-slate-700 hover:text-slate-900'
+          }`}
+        >
+          <span>🥋 思考トレーニング指南書</span>
+        </button>
+      </div>
+
+      {guideTab === 'rubric' ? (
+        <>
 
       {/* セクション1: 5つの評価項目 */}
       <div className="space-y-2">
@@ -151,6 +205,58 @@ export const OgiriScoringGuide: React.FC<OgiriScoringGuideProps> = ({ onClose })
           </li>
         </ul>
       </div>
+        </>
+      ) : (
+        <div className="space-y-4">
+          {/* 1. 基礎筋トレ */}
+          <div className="space-y-2">
+            <div className="text-xs font-black text-fuchsia-900 flex items-center gap-1.5">
+              <Dumbbell className="w-3.5 h-3.5 text-fuchsia-700 shrink-0" />
+              <span>1. 基礎筋トレ（発想のOSを作る3つのドリル）</span>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2.5">
+              {BASE_DRILLS.map((d) => (
+                <div key={d.title} className="p-3 rounded-xl bg-fuchsia-50/50 border border-fuchsia-200 space-y-1">
+                  <div className="text-xs font-black text-slate-900">{d.title}</div>
+                  <p className="text-[11px] text-slate-700 leading-relaxed"><strong>狙い：</strong>{d.aim}</p>
+                  <p className="text-[11px] text-fuchsia-950 leading-relaxed"><strong>やり方：</strong>{d.how}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 2. 技法別・目標文字数＆縛りルール */}
+          <div className="space-y-2">
+            <div className="text-xs font-black text-indigo-900 flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-indigo-700 shrink-0" />
+              <span>2. 技法別・型はめトレーニング（目標文字数＆縛りルール）</span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+              {TECHNIQUE_DRILLS.map((t) => (
+                <div key={t.name} className="p-2.5 rounded-xl bg-indigo-50/50 border border-indigo-200 space-y-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-slate-900">{t.name}</span>
+                    <span className="text-[10px] font-mono font-black px-1.5 py-0.5 rounded bg-indigo-700 text-white keep-white shrink-0">
+                      {t.chars}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-700 leading-relaxed">{t.rule}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 3. アプリでの上達ルーティン */}
+          <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3.5 space-y-1.5">
+            <div className="text-xs font-black text-emerald-950">3. このアプリでの上達3ステップ</div>
+            <ol className="text-[11px] text-slate-800 space-y-1 list-decimal list-inside leading-relaxed">
+              <li><strong>制約を選ぶ：</strong>「発想の型」を1つ指定する（または回答欄の「🔒 1歩目封印モード」をONにする）。</li>
+              <li><strong>2歩目を出す：</strong>最初に浮かんだベタ案を頭で捨て、目標文字数を意識して回答を提出する。</li>
+              <li><strong>添削で書き直す：</strong>5項目バーと「伸ばしポイント」を見て、「添削を見て書き直す」から記録更新に挑戦！</li>
+            </ol>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

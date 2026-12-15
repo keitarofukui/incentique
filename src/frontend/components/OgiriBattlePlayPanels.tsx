@@ -1,6 +1,7 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { OgiriBattleDetail } from '../../shared/ogiriBattleTypes';
 import { CheckCircle2, Laugh, Loader2, Send, Sparkles, UserPlus } from 'lucide-react';
+import { findViolatedSealedWord, OgiriBetaSealBox } from './OgiriBetaSealBox';
 
 interface OpenPhaseProps {
   detail: OgiriBattleDetail;
@@ -27,6 +28,16 @@ export const OgiriBattleOpenPanel: React.FC<OpenPhaseProps> = ({
 }) => {
   const { battle } = detail;
   const allSubmitted = battle.participantCount > 0 && battle.submittedCount >= battle.participantCount;
+  const [betaSealEnabled, setBetaSealEnabled] = useState<boolean>(false);
+  const [sealedBetaText, setSealedBetaText] = useState<string>('');
+
+  useEffect(() => {
+    setSealedBetaText('');
+  }, [battle.battleId]);
+
+  const violatedSealedWord = betaSealEnabled
+    ? findViolatedSealedWord(sealedBetaText, answerText)
+    : null;
 
   return (
     <div className="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm space-y-4">
@@ -58,6 +69,14 @@ export const OgiriBattleOpenPanel: React.FC<OpenPhaseProps> = ({
         </div>
       ) : (
         <form onSubmit={onSubmit} className="space-y-3">
+          <OgiriBetaSealBox
+            enabled={betaSealEnabled}
+            onToggle={() => setBetaSealEnabled((v) => !v)}
+            sealedText={sealedBetaText}
+            onChangeSealedText={setSealedBetaText}
+            answerText={answerText}
+            disabled={submitting}
+          />
           <div className="space-y-1.5">
             <textarea
               rows={3}
@@ -75,7 +94,7 @@ export const OgiriBattleOpenPanel: React.FC<OpenPhaseProps> = ({
           </div>
           <button
             type="submit"
-            disabled={submitting || !answerText.trim()}
+            disabled={submitting || !answerText.trim() || Boolean(violatedSealedWord)}
             className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white keep-white font-black text-sm flex items-center justify-center gap-2 disabled:opacity-50"
           >
             <Send className="w-4 h-4" />

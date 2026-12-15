@@ -5,11 +5,16 @@ import {
   OgiriPromptRecord,
 } from '../../shared/ogiriTypes';
 import { Crown, Send } from 'lucide-react';
+import { findViolatedSealedWord, OgiriBetaSealBox } from './OgiriBetaSealBox';
 
 interface OgiriPromptCardProps {
   currentPrompt: OgiriPromptRecord | null;
   answerText: string;
   onChangeAnswerText: (val: string) => void;
+  betaSealEnabled: boolean;
+  onToggleBetaSeal: () => void;
+  sealedBetaText: string;
+  onChangeSealedBetaText: (val: string) => void;
   parentAnswerId: string | null;
   onCancelRewrite: () => void;
   isScoring: boolean;
@@ -25,6 +30,10 @@ export const OgiriPromptCard: React.FC<OgiriPromptCardProps> = ({
   currentPrompt,
   answerText,
   onChangeAnswerText,
+  betaSealEnabled,
+  onToggleBetaSeal,
+  sealedBetaText,
+  onChangeSealedBetaText,
   parentAnswerId,
   onCancelRewrite,
   isScoring,
@@ -33,6 +42,9 @@ export const OgiriPromptCard: React.FC<OgiriPromptCardProps> = ({
   textareaRef,
   onSubmitAnswer,
 }) => {
+  const violatedSealedWord = betaSealEnabled
+    ? findViolatedSealedWord(sealedBetaText, answerText)
+    : null;
   if (!currentPrompt) {
     return (
       <div className="bg-white border border-slate-200 rounded-2xl p-8 text-center space-y-3 shadow-sm">
@@ -97,6 +109,15 @@ export const OgiriPromptCard: React.FC<OgiriPromptCardProps> = ({
             </div>
           )}
 
+          <OgiriBetaSealBox
+            enabled={betaSealEnabled}
+            onToggle={onToggleBetaSeal}
+            sealedText={sealedBetaText}
+            onChangeSealedText={onChangeSealedBetaText}
+            answerText={answerText}
+            disabled={isScoring}
+          />
+
           <div className="space-y-1.5">
             <textarea
               ref={textareaRef}
@@ -124,7 +145,7 @@ export const OgiriPromptCard: React.FC<OgiriPromptCardProps> = ({
 
           <button
             type="submit"
-            disabled={isScoring || !answerText.trim()}
+            disabled={isScoring || !answerText.trim() || Boolean(violatedSealedWord)}
             className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white keep-white font-black text-sm flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-50"
           >
             <Send className={`w-4 h-4 ${isScoring ? 'animate-pulse' : ''}`} />

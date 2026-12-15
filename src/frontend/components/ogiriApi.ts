@@ -68,6 +68,7 @@ export async function submitOgiriScore(params: {
   promptId: string;
   answerText: string;
   parentAnswerId: string | null;
+  sealedBetaText?: string;
 }): Promise<
   | { pendingSecondReview: true; answerId: string; primaryScore: number }
   | { pendingSecondReview: false; result: OgiriAnswerResult }

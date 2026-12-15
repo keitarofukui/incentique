@@ -44,6 +44,8 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
 
   const [currentPrompt, setCurrentPrompt] = useState<OgiriPromptRecord | null>(null);
   const [answerText, setAnswerText] = useState<string>('');
+  const [betaSealEnabled, setBetaSealEnabled] = useState<boolean>(false);
+  const [sealedBetaText, setSealedBetaText] = useState<string>('');
   const [parentAnswerId, setParentAnswerId] = useState<string | null>(null);
 
   const [isGeneratingPrompt, setIsGeneratingPrompt] = useState<boolean>(false);
@@ -96,6 +98,7 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
       });
       setCurrentPrompt(prompt);
       setAnswerText('');
+      setSealedBetaText('');
       setParentAnswerId(null);
       setResult(null);
       setRevealedBrushup(null);
@@ -148,6 +151,7 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
         promptId: currentPrompt.id,
         answerText: trimmed,
         parentAnswerId,
+        sealedBetaText: betaSealEnabled && sealedBetaText.trim() ? sealedBetaText.trim() : undefined,
       });
       if (outcome.pendingSecondReview) {
         setPendingSecondReview({
@@ -238,7 +242,7 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
               className="text-[11px] font-black px-2.5 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 flex items-center gap-1 transition-colors"
             >
               <BookOpen className="w-3.5 h-3.5" />
-              <span>{showScoringGuide ? '採点基準を閉じる' : '採点基準・高得点のコツ'}</span>
+              <span>{showScoringGuide ? 'ガイド・指南書を閉じる' : '採点基準・トレーニング指南書'}</span>
             </button>
           </h2>
           <p className="text-xs text-slate-600">
@@ -375,6 +379,10 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
             currentPrompt={currentPrompt}
             answerText={answerText}
             onChangeAnswerText={setAnswerText}
+            betaSealEnabled={betaSealEnabled}
+            onToggleBetaSeal={() => setBetaSealEnabled((v) => !v)}
+            sealedBetaText={sealedBetaText}
+            onChangeSealedBetaText={setSealedBetaText}
             parentAnswerId={parentAnswerId}
             onCancelRewrite={() => setParentAnswerId(null)}
             isScoring={isScoring}

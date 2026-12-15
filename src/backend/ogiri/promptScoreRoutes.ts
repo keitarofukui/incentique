@@ -135,12 +135,14 @@ export function registerPromptAndScoreRoutes(
         promptId?: string;
         answerText?: string;
         parentAnswerId?: string | null;
+        sealedBetaText?: string;
       }>();
 
       const userId = (body.userId || '').trim();
       const promptId = (body.promptId || '').trim();
       const answerText = (body.answerText || '').trim();
       const parentAnswerId = body.parentAnswerId ? String(body.parentAnswerId).trim() : null;
+      const sealedBetaText = body.sealedBetaText ? String(body.sealedBetaText).trim().slice(0, 100) || null : null;
 
       if (!userId || !promptId || !answerText) {
         return c.json({ success: false, error: 'お題と回答を入力してください。' }, 400);
@@ -228,15 +230,16 @@ export function registerPromptAndScoreRoutes(
             score_total, score_breakdown_json, rank, logic_analysis, logic_types_json,
             one_line_comment, feedback_json, brushup_text, beta_example, mode_type_matched,
             assist_flag, points_awarded, point_breakdown_json, is_hall_of_fame,
-            scored_model, primary_score, review_status, created_at
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '{}', 0, ?, ?, 'pending_second_review', datetime('now'))`
+            scored_model, primary_score, sealed_beta_text, review_status, created_at
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '{}', 0, ?, ?, ?, 'pending_second_review', datetime('now'))`
         )
           .bind(
             answerId, promptId, userId, parentAnswerId, answerText, normalizedAnswer,
             normalized.scoreTotal, JSON.stringify(normalized.scoreBreakdown), normalized.rank,
             normalized.logicAnalysis, JSON.stringify(normalized.logicTypes), normalized.oneLineComment,
             JSON.stringify(normalized.feedback), normalized.brushupText, normalized.betaExample,
-            normalized.modeTypeMatched ? 1 : 0, assistFlag, OGIRI_MODELS.SCORE_PRIMARY, normalized.scoreTotal
+            normalized.modeTypeMatched ? 1 : 0, assistFlag, OGIRI_MODELS.SCORE_PRIMARY, normalized.scoreTotal,
+            sealedBetaText
           )
           .run();
 
@@ -266,8 +269,8 @@ export function registerPromptAndScoreRoutes(
           score_total, score_breakdown_json, rank, logic_analysis, logic_types_json,
           one_line_comment, feedback_json, brushup_text, beta_example, mode_type_matched,
           assist_flag, points_awarded, point_breakdown_json, is_hall_of_fame,
-          scored_model, primary_score, review_status, created_at
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 'completed', datetime('now'))`
+          scored_model, primary_score, sealed_beta_text, review_status, created_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, 'completed', datetime('now'))`
       )
         .bind(
           answerId, promptId, userId, parentAnswerId, answerText, normalizedAnswer,
@@ -275,7 +278,8 @@ export function registerPromptAndScoreRoutes(
           normalized.logicAnalysis, JSON.stringify(normalized.logicTypes), normalized.oneLineComment,
           JSON.stringify(normalized.feedback), normalized.brushupText, normalized.betaExample,
           normalized.modeTypeMatched ? 1 : 0, assistFlag, pointBreakdown.totalAwarded,
-          JSON.stringify(pointBreakdown), OGIRI_MODELS.SCORE_PRIMARY, normalized.scoreTotal
+          JSON.stringify(pointBreakdown), OGIRI_MODELS.SCORE_PRIMARY, normalized.scoreTotal,
+          sealedBetaText
         )
         .run();
 
