@@ -191,5 +191,6 @@ export interface OgiriHistoryStats {
   totalCount: number;
   avgScore: number;
   bestScore: number;
+  assistBestScore?: number;
   count80Plus: number;
 }

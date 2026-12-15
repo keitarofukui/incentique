@@ -352,7 +352,7 @@ export function registerHallOfFameAndHistoryRoutes(
 
       const orderClause =
         sort === 'score'
-          ? 'ORDER BY a.score_total DESC, a.created_at DESC'
+          ? 'ORDER BY a.assist_flag ASC, a.score_total DESC, a.created_at DESC'
           : 'ORDER BY a.created_at DESC';
 
       const [rowsRes, statsRow] = await Promise.all([
@@ -373,8 +373,9 @@ export function registerHallOfFameAndHistoryRoutes(
         c.env.DB.prepare(
           `SELECT COUNT(*) AS total_count,
                   COALESCE(ROUND(AVG(score_total), 1), 0) AS avg_score,
-                  COALESCE(MAX(score_total), 0) AS best_score,
-                  COALESCE(SUM(CASE WHEN score_total >= 80 THEN 1 ELSE 0 END), 0) AS count_80_plus
+                  COALESCE(MAX(CASE WHEN assist_flag = 0 THEN score_total ELSE NULL END), 0) AS best_score,
+                  COALESCE(MAX(CASE WHEN assist_flag = 1 THEN score_total ELSE NULL END), 0) AS assist_best_score,
+                  COALESCE(SUM(CASE WHEN assist_flag = 0 AND score_total >= 80 THEN 1 ELSE 0 END), 0) AS count_80_plus
            FROM ogiri_answers
            WHERE user_id = ? AND review_status = 'completed'`
         )
@@ -413,6 +414,7 @@ export function registerHallOfFameAndHistoryRoutes(
         totalCount: Number(statsRow?.total_count) || 0,
         avgScore: Number(statsRow?.avg_score) || 0,
         bestScore: Number(statsRow?.best_score) || 0,
+        assistBestScore: Number(statsRow?.assist_best_score) || 0,
         count80Plus: Number(statsRow?.count_80_plus) || 0,
       };
 

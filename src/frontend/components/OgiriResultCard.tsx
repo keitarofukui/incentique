@@ -85,7 +85,7 @@ export const OgiriResultCard: React.FC<OgiriResultCardProps> = ({
               </span>
               {result.assistFlag && (
                 <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[11px] font-bold">
-                  アシスト有
+                  📝 参考記録（アシスト有）
                 </span>
               )}
             </div>
@@ -151,7 +151,7 @@ export const OgiriResultCard: React.FC<OgiriResultCardProps> = ({
             </div>
             <p className="text-xs text-slate-700 font-bold">
               {result.assistFlag
-                ? '※ヒント（完成文）閲覧後の回答のため殿堂入り対象外です。'
+                ? '※ヒント（完成文）閲覧後の「参考記録」のため、自己ベスト・殿堂入り対象外です。'
                 : '家族みんなが見られる殿堂入りページに飾ることができます！'}
             </p>
           </div>

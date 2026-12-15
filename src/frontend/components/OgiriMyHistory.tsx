@@ -86,14 +86,20 @@ export const OgiriMyHistory: React.FC<OgiriMyHistoryProps> = ({
     <div className="space-y-4">
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
         {[
-          { label: '累計回答', val: `${stats.totalCount} 回`, cls: 'text-slate-900' },
-          { label: '平均スコア', val: `${stats.avgScore} 点`, cls: 'text-indigo-800' },
-          { label: '自己ベスト', val: `${stats.bestScore} 点`, cls: 'text-fuchsia-800' },
-          { label: '80点以上', val: `${stats.count80Plus} 回`, cls: 'text-amber-800' },
+          { label: '累計回答', val: `${stats.totalCount} 回`, cls: 'text-slate-900', sub: '' },
+          { label: '平均スコア', val: `${stats.avgScore} 点`, cls: 'text-indigo-800', sub: '' },
+          {
+            label: '自己ベスト',
+            val: `${stats.bestScore} 点`,
+            cls: 'text-fuchsia-800',
+            sub: (stats.assistBestScore || 0) > stats.bestScore ? `参考: ${stats.assistBestScore}点` : '',
+          },
+          { label: '80点以上', val: `${stats.count80Plus} 回`, cls: 'text-amber-800', sub: '' },
         ].map((c) => (
           <div key={c.label} className="bg-white border border-slate-200 rounded-xl p-3 text-center shadow-sm">
             <div className="text-[11px] font-bold text-slate-500">{c.label}</div>
             <div className={`text-lg font-black font-mono ${c.cls}`}>{c.val}</div>
+            {c.sub && <div className="text-[10px] font-bold text-amber-800 font-mono">{c.sub}</div>}
           </div>
         ))}
       </div>
@@ -157,7 +163,13 @@ export const OgiriMyHistory: React.FC<OgiriMyHistoryProps> = ({
                 >
                   <div className="flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-1.5 flex-wrap">
-                      <span className="px-2 py-0.5 rounded-lg bg-fuchsia-100 text-fuchsia-900 text-xs font-black font-mono">
+                      <span
+                        className={`px-2 py-0.5 rounded-lg text-xs font-black font-mono ${
+                          item.assistFlag
+                            ? 'bg-slate-100 text-slate-700 border border-slate-300'
+                            : 'bg-fuchsia-100 text-fuchsia-900'
+                        }`}
+                      >
                         {item.scoreTotal}点（{item.rank}）
                       </span>
                       <span className={`px-2 py-0.5 rounded-lg text-[11px] font-black font-mono ${item.pointsAwarded > 0 ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-600'}`}>
@@ -165,7 +177,7 @@ export const OgiriMyHistory: React.FC<OgiriMyHistoryProps> = ({
                       </span>
                       {item.isHallOfFame && <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-300 text-amber-900 text-[10px] font-black">🏆 殿堂</span>}
                       {item.battleId && <span className="px-1.5 py-0.5 rounded bg-indigo-50 border border-indigo-200 text-indigo-800 text-[10px] font-black">⚔️ 対決</span>}
-                      {item.assistFlag && <span className="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">アシスト有</span>}
+                      {item.assistFlag && <span className="px-1.5 py-0.5 rounded bg-amber-50 border border-amber-300 text-amber-900 text-[10px] font-bold">📝 参考記録（アシスト有）</span>}
                     </div>
                     <span className="text-[11px] text-slate-500 font-mono flex items-center gap-1 shrink-0">
                       {formatJst(item.createdAt)}
@@ -231,7 +243,11 @@ export const OgiriMyHistory: React.FC<OgiriMyHistoryProps> = ({
                     )}
                     <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
                       <span className="text-[11px] text-slate-500 font-mono">採点モデル: {item.scoredModel}</span>
-                      {item.scoreTotal >= 90 && !item.assistFlag && (
+                      {item.assistFlag ? (
+                        <span className="text-[11px] font-bold text-amber-900">
+                          ※ヒント閲覧後の参考記録のため、自己ベスト・殿堂入り対象外です
+                        </span>
+                      ) : item.scoreTotal >= 90 && (
                         item.isHallOfFame ? (
                           <button type="button" onClick={onOpenHallOfFame} className="px-3 py-1.5 rounded-xl bg-emerald-700 text-white keep-white font-black text-xs flex items-center gap-1">
                             <Crown className="w-3.5 h-3.5" /> 殿堂入り済み

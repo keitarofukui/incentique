@@ -73,7 +73,7 @@ export const OgiriPromptCard: React.FC<OgiriPromptCardProps> = ({
         </span>
         {currentPrompt.hintRevealed && (
           <span className="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold">
-            アシスト有（殿堂対象外）
+            📝 参考記録（ヒント閲覧済・最高点/殿堂対象外）
           </span>
         )}
       </div>
