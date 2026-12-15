@@ -4,7 +4,7 @@ import { OgiriAnswerResult, OgiriTechniqueId } from '../../shared/ogiriTypes';
 import { OGIRI_INFERENCE_CONFIG, OGIRI_MODELS } from './config';
 import { callGeminiJson, parseAndNormalizeScore } from './geminiClient';
 import { awardOgiriPointsToLedger, calculateOgiriPoints } from './points';
-import { buildScoringSystemInstruction, buildScoringUserMessage } from './prompts';
+import { buildSecondReviewSystemInstruction, buildSecondReviewUserMessage } from './prompts';
 import {
   buildAnswerResultFromDbRow,
   OgiriBindings,
@@ -67,8 +67,8 @@ export function registerSecondReviewRoutes(
       const { data } = await callGeminiJson<Record<string, unknown>>({
         apiKey,
         model: OGIRI_MODELS.SCORE_SECOND_REVIEW,
-        systemInstruction: buildScoringSystemInstruction(),
-        userText: buildScoringUserMessage({
+        systemInstruction: buildSecondReviewSystemInstruction(),
+        userText: buildSecondReviewUserMessage({
           promptText: String(row.prompt_text),
           answerText: String(row.answer_text),
           modeType: requestedModeType,

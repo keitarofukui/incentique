@@ -7,7 +7,12 @@ import {
   parseAndNormalizeScore,
 } from './geminiClient';
 import { awardOgiriPointsToLedger, calculateOgiriPoints } from './points';
-import { buildScoringSystemInstruction, buildScoringUserMessage } from './prompts';
+import {
+  buildScoringSystemInstruction,
+  buildScoringUserMessage,
+  buildSecondReviewSystemInstruction,
+  buildSecondReviewUserMessage,
+} from './prompts';
 import { buildBattleSummaryRequest } from './battlePrompts';
 import { safeJsonParse } from './routeHelpers';
 
@@ -80,8 +85,12 @@ export async function scoreBattleAnswer(params: {
     const secondRes = await callGeminiJson<Record<string, unknown>>({
       apiKey: params.apiKey,
       model: OGIRI_MODELS.SCORE_SECOND_REVIEW,
-      systemInstruction,
-      userText,
+      systemInstruction: buildSecondReviewSystemInstruction(),
+      userText: buildSecondReviewUserMessage({
+        promptText: params.promptText,
+        answerText: params.answerText,
+        modeType: params.modeType,
+      }),
       temperature: OGIRI_INFERENCE_CONFIG.SECOND_REVIEW_TEMPERATURE,
       thinkingLevel: OGIRI_INFERENCE_CONFIG.SECOND_REVIEW_THINKING_LEVEL,
     });
