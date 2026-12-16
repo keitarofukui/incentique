@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { API_ROUTES } from '../../shared/apiRoutes';
 import { OgiriTechniqueId } from '../../shared/ogiriTypes';
 import { registerBattleActionRoutes } from './battleActionRoutes';
-import { loadBattleDetail, registerBattleQueryRoutes } from './battleQueries';
+import { invalidateBattleListCache, loadBattleDetail, registerBattleQueryRoutes } from './battleQueries';
 import { registerBattleRematchRoute } from './battleRematchRoute';
 import { revealBattleAndAwardPoints } from './battleService';
 import { OgiriBindings, OgiriRouteDeps, VALID_TECHNIQUE_SET } from './routeHelpers';
@@ -59,6 +59,7 @@ export function registerBattleRoutes(
         )
           .bind(battleId)
           .run();
+        invalidateBattleListCache();
       } else {
         // 複数端末から同時に開票ボタンを押されても先着1件だけ実行し、他端末へは「集計中(revealing)」を即返却する
         const claimRes = await c.env.DB.prepare(
@@ -68,6 +69,7 @@ export function registerBattleRoutes(
           .run();
 
         if ((claimRes.meta?.changes || 0) > 0) {
+          invalidateBattleListCache();
           const modeType =
             battle.mode_type && VALID_TECHNIQUE_SET.has(String(battle.mode_type))
               ? (String(battle.mode_type) as OgiriTechniqueId)
@@ -90,6 +92,8 @@ export function registerBattleRoutes(
               .bind(status, battleId)
               .run();
             throw revealErr;
+          } finally {
+            invalidateBattleListCache();
           }
         }
       }

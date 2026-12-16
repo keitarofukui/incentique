@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { API_ROUTES } from '../../shared/apiRoutes';
 import { OgiriGenreId, OgiriTechniqueId } from '../../shared/ogiriTypes';
-import { loadBattleDetail } from './battleQueries';
+import { invalidateBattleListCache, loadBattleDetail } from './battleQueries';
 import { scoreBattleAnswer } from './battleService';
 import { OGIRI_INFERENCE_CONFIG, OGIRI_MODELS } from './config';
 import { callGeminiJson, normalizeAnswerText } from './geminiClient';
@@ -118,6 +118,7 @@ export function registerBattleActionRoutes(
           "INSERT OR IGNORE INTO ogiri_battle_participants (id, battle_id, user_id, joined_at) VALUES (?, ?, ?, datetime('now'))"
         ).bind(pid, battleId, uid).run();
       }
+      invalidateBattleListCache();
 
       const detail = await loadBattleDetail(c.env.DB, battleId, userId);
       return c.json({ success: true, detail });
@@ -152,6 +153,7 @@ export function registerBattleActionRoutes(
       await c.env.DB.prepare(
         "INSERT OR IGNORE INTO ogiri_battle_participants (id, battle_id, user_id, joined_at) VALUES (?, ?, ?, datetime('now'))"
       ).bind(pid, battleId, userId).run();
+      invalidateBattleListCache();
 
       const detail = await loadBattleDetail(c.env.DB, battleId, userId);
       return c.json({ success: true, detail });
@@ -197,6 +199,7 @@ export function registerBattleActionRoutes(
       await c.env.DB.prepare('DELETE FROM ogiri_battle_participants WHERE battle_id = ?').bind(battleId).run();
       await c.env.DB.prepare('UPDATE ogiri_battles SET next_battle_id = NULL WHERE next_battle_id = ?').bind(battleId).run();
       await c.env.DB.prepare("DELETE FROM ogiri_battles WHERE id = ? AND status IN ('open', 'voting')").bind(battleId).run();
+      invalidateBattleListCache();
 
       return c.json({ success: true, closed: true, battleId });
     } catch (err) {
@@ -232,6 +235,7 @@ export function registerBattleActionRoutes(
       await c.env.DB.prepare('DELETE FROM ogiri_battle_participants WHERE battle_id = ? AND user_id = ?')
         .bind(battleId, userId)
         .run();
+      invalidateBattleListCache();
 
       const [remainParts, remainAns] = await Promise.all([
         c.env.DB.prepare('SELECT COUNT(*) AS cnt FROM ogiri_battle_participants WHERE battle_id = ?')
@@ -249,6 +253,7 @@ export function registerBattleActionRoutes(
         await c.env.DB.prepare("DELETE FROM ogiri_battles WHERE id = ? AND status = 'open'")
           .bind(battleId)
           .run();
+        invalidateBattleListCache();
         return c.json({ success: true, detail: null, deleted: true });
       }
 
@@ -296,6 +301,7 @@ export function registerBattleActionRoutes(
       await c.env.DB.prepare('DELETE FROM ogiri_battle_participants WHERE battle_id = ?').bind(battleId).run();
       await c.env.DB.prepare('UPDATE ogiri_battles SET next_battle_id = NULL WHERE next_battle_id = ?').bind(battleId).run();
       await c.env.DB.prepare("DELETE FROM ogiri_battles WHERE id = ? AND status IN ('open', 'voting')").bind(battleId).run();
+      invalidateBattleListCache();
 
       return c.json({ success: true, closed: true, battleId });
     } catch (err) {
@@ -386,6 +392,7 @@ export function registerBattleActionRoutes(
           normalized.modeTypeMatched ? 1 : 0, scoredModel, primaryScore, battleId
         )
         .run();
+      invalidateBattleListCache();
 
       const detail = await loadBattleDetail(c.env.DB, battleId, userId);
       return c.json({ success: true, detail });

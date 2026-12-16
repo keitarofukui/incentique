@@ -11,3 +11,6 @@ export const API_ROUTES = {
   OGIRI_HISTORY: '/api/ogiri/history',
   OGIRI_BATTLES: '/api/ogiri/battles',
 } as const;
+
+/** 対決ポーリング API の現行クライアントバージョン（旧タブ強制遮断用） */
+export const OGIRI_BATTLE_CLIENT_VERSION = '2';

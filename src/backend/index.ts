@@ -4,6 +4,7 @@ import { cors } from 'hono/cors';
 // override the DOM lib the frontend compiles against.
 import type { D1Database } from '@cloudflare/workers-types';
 import { API_ROUTES } from '../shared/apiRoutes';
+import { invalidateBattleListCache } from './ogiri/battleQueries';
 import { createOgiriRoutes } from './ogiri/routes';
 
 export type Bindings = {
@@ -1026,6 +1027,7 @@ app.delete('/api/users/:id', async (c) => {
     await c.env.DB.prepare('DELETE FROM ogiri_battle_participants WHERE user_id = ?').bind(id).run();
     await c.env.DB.prepare('DELETE FROM ogiri_battle_participants WHERE battle_id IN (SELECT id FROM ogiri_battles WHERE created_by = ?)').bind(id).run();
     await c.env.DB.prepare('DELETE FROM ogiri_battles WHERE created_by = ?').bind(id).run();
+    invalidateBattleListCache();
     await c.env.DB.prepare('DELETE FROM ogiri_reactions WHERE user_id = ?').bind(id).run();
     await c.env.DB.prepare('DELETE FROM ogiri_answers WHERE user_id = ?').bind(id).run();
     await c.env.DB.prepare('DELETE FROM ogiri_prompts WHERE user_id = ?').bind(id).run();

@@ -59,12 +59,12 @@ export const OgiriBattleLobby: React.FC<OgiriBattleLobbyProps> = ({
   const lastActiveAtRef = useRef<number>(Date.now());
   const inFlightRef = useRef<boolean>(false);
 
-  const loadBattles = useCallback(async (silent = false) => {
+  const loadBattles = useCallback(async (silent = false, forceRefresh = false) => {
     if (silent && inFlightRef.current) return;
     inFlightRef.current = true;
     if (!silent) setLoading(true);
     try {
-      const list = await fetchOgiriBattles();
+      const list = await fetchOgiriBattles(forceRefresh);
       setBattles(list);
       if (!silent) setErrorMsg('');
     } catch (err) {
@@ -110,7 +110,7 @@ export const OgiriBattleLobby: React.FC<OgiriBattleLobbyProps> = ({
   const handleManualRefresh = () => {
     lastActiveAtRef.current = Date.now();
     setPollEpoch((n) => n + 1);
-    loadBattles(false);
+    loadBattles(false, true);
   };
 
   const handleCreateBattle = async () => {

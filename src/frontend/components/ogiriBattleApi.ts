@@ -1,4 +1,4 @@
-import { API_ROUTES } from '../../shared/apiRoutes';
+import { API_ROUTES, OGIRI_BATTLE_CLIENT_VERSION } from '../../shared/apiRoutes';
 import {
   OgiriBattleDetail,
   OgiriBattleSummaryItem,
@@ -37,13 +37,13 @@ async function requestBattleJson<T extends { success?: boolean; error?: string }
   }
 }
 
-export async function fetchOgiriBattles(): Promise<OgiriBattleSummaryItem[]> {
+export async function fetchOgiriBattles(forceRefresh = false): Promise<OgiriBattleSummaryItem[]> {
   const data = await requestBattleJson<{
     success?: boolean;
     error?: string;
     battles?: OgiriBattleSummaryItem[];
   }>(
-    API_ROUTES.OGIRI_BATTLES,
+    `${API_ROUTES.OGIRI_BATTLES}?v=${OGIRI_BATTLE_CLIENT_VERSION}${forceRefresh ? '&refresh=1' : ''}`,
     { method: 'GET' },
     'OGIRI_BATTLE_LIST',
     '対決一覧の読み込みに失敗しました'
@@ -60,7 +60,7 @@ export async function fetchOgiriBattleDetail(
     error?: string;
     detail?: OgiriBattleDetail;
   }>(
-    `${API_ROUTES.OGIRI_BATTLES}/${battleId}?user_id=${encodeURIComponent(userId)}`,
+    `${API_ROUTES.OGIRI_BATTLES}/${battleId}?user_id=${encodeURIComponent(userId)}&v=${OGIRI_BATTLE_CLIENT_VERSION}`,
     { method: 'GET' },
     'OGIRI_BATTLE_DETAIL',
     '対決ルームの取得に失敗しました'

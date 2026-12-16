@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { API_ROUTES } from '../../shared/apiRoutes';
+import { API_ROUTES, OGIRI_BATTLE_CLIENT_VERSION } from '../../shared/apiRoutes';
 import {
   OgiriBattleDetail,
   OgiriBattleParticipant,
@@ -15,6 +15,28 @@ import {
 } from '../../shared/ogiriTypes';
 import { assignDeterministicLabels } from './battleService';
 import { OgiriBindings, safeJsonParse } from './routeHelpers';
+
+const BATTLE_CACHE_IDLE_TTL_MS = 60_000;
+const BATTLE_CACHE_ACTIVE_TTL_MS = 5_000;
+const BATTLE_RECENT_ACTIVE_WINDOW_MS = 60 * 60_000;
+const OUTDATED_CLIENT_ERROR = 'アプリが更新されました。画面を再読み込みしてください。';
+
+let battlesListCache: { battles: OgiriBattleSummaryItem[]; expiresAt: number } | null = null;
+
+export function invalidateBattleListCache(): void {
+  battlesListCache = null;
+}
+
+function parseUtcTimestampMs(raw: unknown): number {
+  if (typeof raw !== 'string' || !raw.trim()) return 0;
+  const iso = raw.includes('T') ? raw : `${raw.replace(' ', 'T')}Z`;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+function isOutdatedBattleClient(versionParam: string | undefined): boolean {
+  return versionParam !== OGIRI_BATTLE_CLIENT_VERSION;
+}
 
 export async function loadBattleDetail(
   db: OgiriBindings['DB'],
@@ -192,6 +214,14 @@ export function registerBattleQueryRoutes(
   /** 1. 対決ルーム一覧（進行中＋直近10件の開票済み） */
   router.get(API_ROUTES.OGIRI_BATTLES, async (c) => {
     try {
+      if (isOutdatedBattleClient(c.req.query('v'))) {
+        return c.json({ success: false, error: OUTDATED_CLIENT_ERROR }, 426);
+      }
+      const forceRefresh = c.req.query('refresh') === '1';
+      if (!forceRefresh && battlesListCache && Date.now() < battlesListCache.expiresAt) {
+        return c.json({ success: true, battles: battlesListCache.battles });
+      }
+
       const [activeRes, revealedRes] = await Promise.all([
         c.env.DB.prepare(
           `SELECT b.*, p.prompt_text, u.name AS creator_name, u.avatar AS creator_avatar
@@ -216,6 +246,7 @@ export function registerBattleQueryRoutes(
 
       const rows = [...(activeRes.results || []), ...(revealedRes.results || [])];
       if (rows.length === 0) {
+        battlesListCache = { battles: [], expiresAt: Date.now() + BATTLE_CACHE_IDLE_TTL_MS };
         return c.json({ success: true, battles: [] });
       }
 
@@ -281,6 +312,16 @@ export function registerBattleQueryRoutes(
         };
       });
 
+      const nowMs = Date.now();
+      const hasRecentActive = (activeRes.results || []).some((r) => {
+        const st = String(r.status || 'open');
+        return st === 'voting' || st === 'revealing' || nowMs - parseUtcTimestampMs(r.created_at) <= BATTLE_RECENT_ACTIVE_WINDOW_MS;
+      });
+      battlesListCache = {
+        battles,
+        expiresAt: nowMs + (hasRecentActive ? BATTLE_CACHE_ACTIVE_TTL_MS : BATTLE_CACHE_IDLE_TTL_MS),
+      };
+
       return c.json({ success: true, battles });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -291,6 +332,9 @@ export function registerBattleQueryRoutes(
   /** 3. 対決ルーム詳細取得（ポーリング用・ステータスに応じたネタバレ制御） */
   router.get(`${API_ROUTES.OGIRI_BATTLES}/:id`, async (c) => {
     try {
+      if (isOutdatedBattleClient(c.req.query('v'))) {
+        return c.json({ success: false, error: OUTDATED_CLIENT_ERROR }, 426);
+      }
       const battleId = c.req.param('id');
       const userId = (c.req.query('user_id') || '').trim();
       const detail = await loadBattleDetail(c.env.DB, battleId, userId);

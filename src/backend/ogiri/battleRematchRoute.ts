@@ -2,7 +2,7 @@ import { Hono } from 'hono';
 import { API_ROUTES } from '../../shared/apiRoutes';
 import { OgiriBattleDetail } from '../../shared/ogiriBattleTypes';
 import { OgiriGenreId, OgiriTechniqueId } from '../../shared/ogiriTypes';
-import { loadBattleDetail } from './battleQueries';
+import { invalidateBattleListCache, loadBattleDetail } from './battleQueries';
 import { OGIRI_INFERENCE_CONFIG, OGIRI_MODELS } from './config';
 import { callGeminiJson } from './geminiClient';
 import { buildPromptGenerationRequest } from './prompts';
@@ -37,6 +37,7 @@ async function ensureUserInBattle(
   )
     .bind(pid, battleId, userId)
     .run();
+  invalidateBattleListCache();
 }
 
 async function resolveExistingNextBattle(
@@ -234,6 +235,7 @@ export function registerBattleRematchRoute(
           )
             .bind(newBattleId, parentId, pendingToken)
             .run();
+          invalidateBattleListCache();
 
           const detail = await loadBattleDetail(c.env.DB, newBattleId, userId);
           return c.json({ success: true, detail, joinedExisting: false });
