@@ -73,9 +73,6 @@ export const OgiriQuest: React.FC<OgiriQuestProps> = ({
     if (resObj.newTotalPoints !== undefined) {
       onPointsUpdate(resObj.newTotalPoints);
     }
-    if (resObj.pointsAwarded > 0) {
-      onActionSuccess();
-    }
     if (resObj.scoreTotal >= 90) {
       try {
         confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });

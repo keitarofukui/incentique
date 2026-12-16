@@ -73,6 +73,7 @@ export const App: React.FC = () => {
   // Touch Swipe Gesture State & Handlers (useRef so touching UI controls never triggers re-renders)
   const touchStartXRef = useRef<number | null>(null);
   const touchStartYRef = useRef<number | null>(null);
+  const needsDataRefreshRef = useRef<boolean>(false);
 
   const handleTouchStart = (e: React.TouchEvent) => {
     const target = e.target as HTMLElement;
@@ -121,6 +122,7 @@ export const App: React.FC = () => {
   };
 
   const handleUserSelect = (user: User) => {
+    needsDataRefreshRef.current = false;
     setCurrentUser(user);
     setIsParentMode(false);
     localStorage.setItem('incentique_is_parent_mode', 'false');
@@ -129,6 +131,7 @@ export const App: React.FC = () => {
   };
 
   const handleActionSuccess = () => {
+    needsDataRefreshRef.current = false;
     fetchData();
     if (currentUser?.id) {
       fetchUserSummary(currentUser.id);
@@ -275,6 +278,7 @@ export const App: React.FC = () => {
 
   // Handle Select User (Instant 1-click login & save to localStorage)
   const handleSelectUser = (user: User) => {
+    needsDataRefreshRef.current = false;
     setCurrentUser(user);
     setIsParentMode(false);
     localStorage.setItem('incentique_last_user_id', user.id);
@@ -346,17 +350,34 @@ export const App: React.FC = () => {
 
   const handlePointsUpdate = (newPoints: number) => {
     if (currentUser) {
+      if (newPoints !== currentUser.current_points) {
+        needsDataRefreshRef.current = true;
+      }
       setCurrentUser({ ...currentUser, current_points: newPoints });
       setUsers((prev) =>
         prev.map((u) => (u.id === currentUser.id ? { ...u, current_points: newPoints } : u))
       );
     }
-    // クイズ回答ごとの fetchData()（action_logs 500件等の全件再取得）は停止する。
-    // クイズ画面ではポイント表示のみを即時更新し、ログ一覧や他データはタブ遷移時等の通常取得で十分。
-    // これによりクイズ1問ごとの 21,000+ rows_read 浪費を完全に防止。
+    // クイズ・大喜利の連続回答ごとの fetchData()（action_logs 500件・全期間集計等の再取得）は停止する。
+    // 回答画面ではポイント表示のみを即時更新し、ホームやログ閲覧タブへ戻った時に1回だけ最新化する。
   };
 
+  useEffect(() => {
+    if (!needsDataRefreshRef.current) return;
+    if (
+      activeTab === 'dashboard' ||
+      activeTab === 'action-logs' ||
+      activeTab === 'rivals' ||
+      activeTab === 'eat_rice' ||
+      activeTab === 'wishlist' ||
+      activeTab === 'parent'
+    ) {
+      handleActionSuccess();
+    }
+  }, [activeTab]);
+
   const handleLogout = () => {
+    needsDataRefreshRef.current = false;
     localStorage.removeItem('incentique_last_user_id');
     localStorage.removeItem('incentique_is_parent_mode');
     setCurrentUser(null);

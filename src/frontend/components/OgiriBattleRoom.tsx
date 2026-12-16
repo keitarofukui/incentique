@@ -39,6 +39,22 @@ interface OgiriBattleRoomProps {
 
 const TECHNIQUE_MAP = new Map(OGIRI_TECHNIQUES.map((t) => [t.id, t]));
 
+const ROOM_POLL_CONFIG = {
+  revealing: [2_000, 2 * 60_000],
+  active: [4_000, 10 * 60_000],
+  revealed: [5_000, 60_000],
+  nextPending: [2_000, 30_000],
+} as const;
+const RECENT_REVEAL_GRACE_MS = 2 * 60_000;
+
+function isRecentlyRevealed(revealedAt: string | null): boolean {
+  if (!revealedAt) return false;
+  const iso = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}/.test(revealedAt) && !revealedAt.endsWith('Z')
+    ? revealedAt.replace(' ', 'T') + 'Z' : revealedAt;
+  const ts = Date.parse(iso);
+  return Number.isFinite(ts) && Date.now() - ts <= RECENT_REVEAL_GRACE_MS;
+}
+
 export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
   battleId,
   currentUser,
@@ -57,12 +73,21 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
   const [reactingId, setReactingId] = useState<string | null>(null);
   const [creatingNext, setCreatingNext] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const [pollEpoch, setPollEpoch] = useState<number>(0);
+  const [isPageVisible, setIsPageVisible] = useState<boolean>(() => typeof document === 'undefined' ? true : !document.hidden);
 
   const prevStatusRef = useRef<string | null>(null);
   const onBattleRevealedRef = useRef(onBattleRevealed);
-  useEffect(() => {
-    onBattleRevealedRef.current = onBattleRevealed;
-  }, [onBattleRevealed]);
+  const pollStartedAtRef = useRef<number>(Date.now());
+  const inFlightRef = useRef<boolean>(false);
+  const detailRef = useRef<OgiriBattleDetail | null>(null);
+  useEffect(() => { onBattleRevealedRef.current = onBattleRevealed; }, [onBattleRevealed]);
+  useEffect(() => { detailRef.current = detail; }, [detail]);
+
+  const resetPollingWindow = useCallback(() => {
+    pollStartedAtRef.current = Date.now();
+    setPollEpoch((n) => n + 1);
+  }, []);
 
   const fireRevealEffects = useCallback((next: OgiriBattleDetail) => {
     onBattleRevealedRef.current();
@@ -77,6 +102,8 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
   }, []);
 
   const loadDetail = useCallback(async (silent = false) => {
+    if (silent && inFlightRef.current) return;
+    inFlightRef.current = true;
     if (!silent) setLoading(true);
     try {
       const next = await fetchOgiriBattleDetail(battleId, currentUser.id);
@@ -93,33 +120,59 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
         setErrorMsg('この対決ルームはクローズされました');
         return;
       }
-      if (!silent) {
-        setErrorMsg(msg);
-      }
+      if (!silent) setErrorMsg(msg);
     } finally {
+      inFlightRef.current = false;
       if (!silent) setLoading(false);
     }
   }, [battleId, currentUser.id, fireRevealEffects]);
 
-  useEffect(() => {
-    prevStatusRef.current = null;
-    setAnswerText('');
-  }, [battleId]);
+  useEffect(() => { prevStatusRef.current = null; setAnswerText(''); }, [battleId]);
+  useEffect(() => { loadDetail(false); }, [loadDetail]);
 
   useEffect(() => {
-    loadDetail(false);
-  }, [loadDetail]);
+    const onVisibility = () => {
+      const visible = !document.hidden;
+      setIsPageVisible(visible);
+      if (!visible) return;
+      resetPollingWindow();
+      const cur = detailRef.current;
+      const skip = cur?.battle.status === 'revealed' && (Boolean(cur.nextBattleId) || (!cur.nextBattlePending && !isRecentlyRevealed(cur.battle.revealedAt)));
+      if (!skip) loadDetail(true);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
+  }, [loadDetail, resetPollingWindow]);
 
   useEffect(() => {
-    if (!detail) return;
-    if (detail.battle.status === 'revealed' && detail.nextBattleId) return;
-    const intervalMs = detail.battle.status === 'revealing' ? 1500 : 2000;
-    const timer = window.setInterval(() => loadDetail(true), intervalMs);
+    if (!detail || !isPageVisible) return;
+    const status = detail.battle.status;
+    if (status === 'revealed' && detail.nextBattleId) return;
+
+    const cfg =
+      status === 'revealing' ? ROOM_POLL_CONFIG.revealing
+      : status === 'open' || status === 'voting' ? ROOM_POLL_CONFIG.active
+      : detail.nextBattlePending ? ROOM_POLL_CONFIG.nextPending
+      : isRecentlyRevealed(detail.battle.revealedAt) ? ROOM_POLL_CONFIG.revealed
+      : null;
+    if (!cfg) return;
+    const [intervalMs, maxDurationMs] = cfg;
+
+    pollStartedAtRef.current = Date.now();
+    const timer = window.setInterval(() => {
+      if (document.hidden) return;
+      if (Date.now() - pollStartedAtRef.current >= maxDurationMs) {
+        window.clearInterval(timer);
+        return;
+      }
+      loadDetail(true);
+    }, intervalMs);
     return () => window.clearInterval(timer);
-  }, [detail?.battle.status, detail?.nextBattleId, loadDetail]);
+  }, [detail?.battle.battleId, detail?.battle.status, detail?.battle.revealedAt, detail?.nextBattleId, detail?.nextBattlePending, isPageVisible, pollEpoch, loadDetail]);
 
   const handleJoin = async () => {
     if (joining) return;
+    resetPollingWindow();
     setJoining(true);
     setErrorMsg('');
     try {
@@ -133,6 +186,7 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
 
   const handleLeave = async () => {
     if (joining) return;
+    resetPollingWindow();
     setJoining(true);
     setErrorMsg('');
     try {
@@ -153,6 +207,7 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
     e.preventDefault();
     const trimmed = answerText.trim();
     if (!trimmed || submitting) return;
+    resetPollingWindow();
     setSubmitting(true);
     setErrorMsg('');
     try {
@@ -177,6 +232,7 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
       );
       if (!ok) return;
     }
+    resetPollingWindow();
     setAdvancing(true);
     setErrorMsg('');
     try {
@@ -195,6 +251,7 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
 
   const handleToggleLaugh = async (answerId: string) => {
     if (reactingId) return;
+    resetPollingWindow();
     setReactingId(answerId);
     setErrorMsg('');
     try {
@@ -294,7 +351,7 @@ export const OgiriBattleRoom: React.FC<OgiriBattleRoomProps> = ({
             {battle.status !== 'revealed' && battle.status !== 'revealing' && (
               <button
                 type="button"
-                onClick={() => loadDetail(false)}
+                onClick={() => { resetPollingWindow(); loadDetail(false); }}
                 className="px-2.5 py-1.5 rounded-xl bg-white border border-slate-300 text-xs font-bold text-slate-700 flex items-center gap-1"
               >
                 <RefreshCw className="w-3.5 h-3.5" />

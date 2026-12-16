@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { OgiriBattleSummaryItem } from '../../shared/ogiriBattleTypes';
 import {
   OGIRI_GENRES,
@@ -32,6 +32,11 @@ interface OgiriBattleLobbyProps {
 
 const TECHNIQUE_MAP = new Map(OGIRI_TECHNIQUES.map((t) => [t.id, t]));
 
+const LOBBY_POLL_ACTIVE_MS = 10_000;
+const LOBBY_POLL_IDLE_MS = 15_000;
+const LOBBY_ACTIVE_MAX_MS = 10 * 60_000;
+const LOBBY_IDLE_MAX_MS = 2 * 60_000;
+
 export const OgiriBattleLobby: React.FC<OgiriBattleLobbyProps> = ({
   currentUser,
   onOpenBattle,
@@ -42,31 +47,71 @@ export const OgiriBattleLobby: React.FC<OgiriBattleLobbyProps> = ({
   const [joiningId, setJoiningId] = useState<string | null>(null);
   const [closingId, setClosingId] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string>('');
+  const [pollEpoch, setPollEpoch] = useState<number>(0);
+  const [isPageVisible, setIsPageVisible] = useState<boolean>(() =>
+    typeof document === 'undefined' ? true : !document.hidden
+  );
 
   const [modeType, setModeType] = useState<OgiriTechniqueId | 'random'>('random');
   const [genre, setGenre] = useState<OgiriGenreId>('random');
   const [isBlind, setIsBlind] = useState<boolean>(true);
 
+  const lastActiveAtRef = useRef<number>(Date.now());
+  const inFlightRef = useRef<boolean>(false);
+
   const loadBattles = useCallback(async (silent = false) => {
+    if (silent && inFlightRef.current) return;
+    inFlightRef.current = true;
     if (!silent) setLoading(true);
     try {
       const list = await fetchOgiriBattles();
       setBattles(list);
       if (!silent) setErrorMsg('');
     } catch (err) {
-      if (!silent) {
-        setErrorMsg(err instanceof Error ? err.message : '対決一覧の取得に失敗しました');
-      }
+      if (!silent) setErrorMsg(err instanceof Error ? err.message : '対決一覧の取得に失敗しました');
     } finally {
+      inFlightRef.current = false;
       if (!silent) setLoading(false);
     }
   }, []);
 
+  useEffect(() => { loadBattles(false); }, [loadBattles]);
+
   useEffect(() => {
-    loadBattles(false);
-    const id = window.setInterval(() => loadBattles(true), 5000);
-    return () => window.clearInterval(id);
+    const onVisibility = () => {
+      const visible = !document.hidden;
+      setIsPageVisible(visible);
+      if (!visible) return;
+      lastActiveAtRef.current = Date.now();
+      setPollEpoch((n) => n + 1);
+      loadBattles(true);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => document.removeEventListener('visibilitychange', onVisibility);
   }, [loadBattles]);
+
+  const hasActiveBattles = battles.some((b) => b.status !== 'revealed');
+
+  useEffect(() => {
+    if (!isPageVisible) return;
+    const intervalMs = hasActiveBattles ? LOBBY_POLL_ACTIVE_MS : LOBBY_POLL_IDLE_MS;
+    const maxDurationMs = hasActiveBattles ? LOBBY_ACTIVE_MAX_MS : LOBBY_IDLE_MAX_MS;
+    const id = window.setInterval(() => {
+      if (document.hidden) return;
+      if (Date.now() - lastActiveAtRef.current >= maxDurationMs) {
+        window.clearInterval(id);
+        return;
+      }
+      loadBattles(true);
+    }, intervalMs);
+    return () => window.clearInterval(id);
+  }, [isPageVisible, hasActiveBattles, pollEpoch, loadBattles]);
+
+  const handleManualRefresh = () => {
+    lastActiveAtRef.current = Date.now();
+    setPollEpoch((n) => n + 1);
+    loadBattles(false);
+  };
 
   const handleCreateBattle = async () => {
     if (creating) return;
@@ -224,7 +269,7 @@ export const OgiriBattleLobby: React.FC<OgiriBattleLobbyProps> = ({
           </h4>
           <button
             type="button"
-            onClick={() => loadBattles(false)}
+            onClick={handleManualRefresh}
             disabled={loading}
             className="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-xs font-bold text-slate-700 flex items-center gap-1 hover:bg-slate-50"
           >

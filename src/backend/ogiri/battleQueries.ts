@@ -219,18 +219,23 @@ export function registerBattleQueryRoutes(
         return c.json({ success: true, battles: [] });
       }
 
-      const battleIds = rows.map((r) => `'${String(r.id).replace(/'/g, "''")}'`).join(',');
+      const battleIdList = rows.map((r) => String(r.id));
+      const placeholders = battleIdList.map(() => '?').join(',');
       const [partsRes, ansRes] = await Promise.all([
         c.env.DB.prepare(
           `SELECT bp.battle_id, bp.user_id, u.name, u.avatar
            FROM ogiri_battle_participants bp
            JOIN users u ON bp.user_id = u.id
-           WHERE bp.battle_id IN (${battleIds})
+           WHERE bp.battle_id IN (${placeholders})
            ORDER BY bp.joined_at ASC`
-        ).all<{ battle_id: string; user_id: string; name: string; avatar: string | null }>(),
+        )
+          .bind(...battleIdList)
+          .all<{ battle_id: string; user_id: string; name: string; avatar: string | null }>(),
         c.env.DB.prepare(
-          `SELECT battle_id, user_id FROM ogiri_answers WHERE battle_id IN (${battleIds})`
-        ).all<{ battle_id: string; user_id: string }>(),
+          `SELECT battle_id, user_id FROM ogiri_answers WHERE battle_id IN (${placeholders})`
+        )
+          .bind(...battleIdList)
+          .all<{ battle_id: string; user_id: string }>(),
       ]);
 
       const submittedByBattle = new Map<string, Set<string>>();
