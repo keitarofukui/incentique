@@ -5,6 +5,7 @@ import { DailyChart } from './DailyChart';
 import { PersonalStreakCard } from './PersonalStreakCard';
 import { ActivityInsightsCard } from './ActivityInsightsCard';
 import { ComebackCampaignBanner } from './ComebackCampaignBanner';
+import { PushNotificationCard } from './PushNotificationCard';
 import { todayLocalDateStr } from '../dateUtils';
 
 interface DashboardProps {
@@ -153,6 +154,9 @@ export const Dashboard: React.FC<DashboardProps> = ({
         quizSuccessCount={quizSuccessCount}
         onNavigate={onNavigate}
       />
+
+      {/* 5. BLOCK 5: 連続ピンチ・ポイント失効のプッシュ通知設定 */}
+      <PushNotificationCard userId={currentUser.id} mode="user" />
     </div>
   );
 };

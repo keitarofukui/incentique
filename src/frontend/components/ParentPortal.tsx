@@ -7,6 +7,7 @@ import { ReturnWishModal } from './ReturnWishModal';
 import { AdjustPointsModal } from './AdjustPointsModal';
 import { ParentMemberDashboardCard } from './ParentMemberDashboardCard';
 import { OgiriHallOfFame } from './OgiriHallOfFame';
+import { PushNotificationCard } from './PushNotificationCard';
 import { fetchPointRules, invalidatePointRulesCache } from '../pointRulesCache';
 
 interface ParentPortalProps {
@@ -55,6 +56,7 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
 
   const [notificationEmail, setNotificationEmail] = useState<string>('');
   const [emailSaveSuccess, setEmailSaveSuccess] = useState<string>('');
+  const [pushTargetUserId, setPushTargetUserId] = useState<string>('');
 
   const [allLogs, setAllLogs] = useState<ActionLog[]>([]);
   const [loadingLogs, setLoadingLogs] = useState<boolean>(true);
@@ -1240,6 +1242,26 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
       {/* Tab 4: Parent Settings */}
       {activeSubTab === 'settings' && (
         <div className="space-y-6 animate-fade-in">
+          {/* Web Push Notification Settings Card */}
+          <div className="space-y-2">
+            {users.length > 0 && (
+              <div className="flex items-center gap-2 text-xs text-slate-300 px-1">
+                <label htmlFor="parent-push-user-select" className="font-bold shrink-0">この端末の登録ユーザー:</label>
+                <select
+                  id="parent-push-user-select"
+                  value={pushTargetUserId || users[0]?.id || ''}
+                  onChange={(e) => setPushTargetUserId(e.target.value)}
+                  className="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1 text-xs font-bold text-white"
+                >
+                  {users.map((u) => (
+                    <option key={u.id} value={u.id}>{u.avatar || '⚡'} {u.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+            <PushNotificationCard userId={pushTargetUserId || users[0]?.id || ''} mode="parent" />
+          </div>
+
           {/* Email Notification Settings Card */}
           <div className="glass-card p-6 rounded-3xl space-y-4 border border-cyan-500/30 bg-slate-900/60 shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-800 pb-3">
