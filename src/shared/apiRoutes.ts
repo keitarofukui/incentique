@@ -10,6 +10,12 @@ export const API_ROUTES = {
   OGIRI_HALL_OF_FAME: '/api/ogiri/hall-of-fame',
   OGIRI_HISTORY: '/api/ogiri/history',
   OGIRI_BATTLES: '/api/ogiri/battles',
+  PUSH_VAPID_KEY: '/api/push/vapid-public-key',
+  PUSH_STATUS: '/api/push/status',
+  PUSH_SUBSCRIBE: '/api/push/subscribe',
+  PUSH_UNSUBSCRIBE: '/api/push/unsubscribe',
+  PUSH_PREFERENCES: '/api/push/preferences',
+  PUSH_TEST: '/api/push/test',
 } as const;
 
 /** 対決ポーリング API の現行クライアントバージョン（旧タブ強制遮断用） */

@@ -12,6 +12,7 @@
     "d1:init": "wrangler d1 execute quest-db --local --file=./schema.sql"
   },
   "dependencies": {
+    "@block65/webcrypto-web-push": "^2.0.0",
     "hono": "^4.6.14",
     "lucide-react": "^0.469.0",
     "react": "^18.3.1",

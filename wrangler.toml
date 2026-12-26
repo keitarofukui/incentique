@@ -11,3 +11,8 @@ database_id = "53095c52-690e-4780-9b5e-700111490831"
 
 [vars]
 GEMINI_MODEL = "gemini-3.1-flash-lite"
+VAPID_PUBLIC_KEY = "BBL_VX5wfkizPAV-n-TIFZXhHCCJMXKq78HXF0KINiu2ugFpzAn9O-gUc5W9EYgTdjt0FJjzF4Zn_Ygj88yd-Fg"
+VAPID_SUBJECT = "mailto:push@incentiquest.app"
+
+[triggers]
+crons = ["0 11 * * *"]
