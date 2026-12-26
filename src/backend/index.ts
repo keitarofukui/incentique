@@ -2,16 +2,21 @@ import { Hono, Context } from 'hono';
 import { cors } from 'hono/cors';
 // Imported as types (not via tsconfig "types") so the Workers globals don't
 // override the DOM lib the frontend compiles against.
-import type { D1Database } from '@cloudflare/workers-types';
+import type { D1Database, ScheduledController, ExecutionContext } from '@cloudflare/workers-types';
 import { API_ROUTES } from '../shared/apiRoutes';
 import { invalidateBattleListCache } from './ogiri/battleQueries';
 import { createOgiriRoutes } from './ogiri/routes';
+import { createPushRoutes } from './push/pushRoutes';
+import { runDailyPushReminders } from './push/pushService';
 
 export type Bindings = {
   DB: D1Database;
   GEMINI_API_KEY?: string;
   GEMINI_MODEL?: string;
   RESEND_API_KEY?: string;
+  VAPID_PUBLIC_KEY?: string;
+  VAPID_PRIVATE_KEY?: string;
+  VAPID_SUBJECT?: string;
 };
 
 const app = new Hono<{ Bindings: Bindings }>();
@@ -1031,6 +1036,7 @@ app.delete('/api/users/:id', async (c) => {
     await c.env.DB.prepare('DELETE FROM ogiri_reactions WHERE user_id = ?').bind(id).run();
     await c.env.DB.prepare('DELETE FROM ogiri_answers WHERE user_id = ?').bind(id).run();
     await c.env.DB.prepare('DELETE FROM ogiri_prompts WHERE user_id = ?').bind(id).run();
+    await c.env.DB.prepare('DELETE FROM push_subscriptions WHERE user_id = ?').bind(id).run();
     await c.env.DB.prepare('DELETE FROM app_settings WHERE key = ?').bind(`user_summary_agg_${id}`).run();
 
     return c.json({ success: true, id });
@@ -2546,6 +2552,7 @@ app.put('/api/wish-items/:id/approve', async (c) => {
 });
 
 app.route('/', createOgiriRoutes({ checkRateLimit, getLogicalDate, updateStreaks }));
+app.route('/', createPushRoutes({ checkRateLimit }));
 
 // Static frontend assets are served by the platform (assets.directory in
 // wrangler.toml) before a request reaches the Worker, so anything landing here
@@ -2557,4 +2564,9 @@ app.get('*', (c) => {
   return c.text('Not Found', 404);
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  scheduled: async (_controller: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
+    ctx.waitUntil(runDailyPushReminders(env, getLogicalDate()));
+  },
+};
