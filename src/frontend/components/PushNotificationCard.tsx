@@ -12,9 +12,11 @@ import {
 interface PushNotificationCardProps {
   userId: string;
   mode: 'user' | 'parent';
+  refreshKey?: number;
+  onStatusChanged?: () => void;
 }
 
-export const PushNotificationCard: React.FC<PushNotificationCardProps> = ({ userId, mode }) => {
+export const PushNotificationCard: React.FC<PushNotificationCardProps> = ({ userId, mode, refreshKey, onStatusChanged }) => {
   const [support, setSupport] = useState(() => detectPushSupport());
   const [subscribed, setSubscribed] = useState(false);
   const [includeFamily, setIncludeFamily] = useState(false);
@@ -46,7 +48,7 @@ export const PushNotificationCard: React.FC<PushNotificationCardProps> = ({ user
     setNotice('');
     setErrorMsg('');
     refreshStatus();
-  }, [refreshStatus]);
+  }, [refreshStatus, refreshKey]);
 
   const handleToggle = async () => {
     if (busy || !userId) return;
@@ -66,6 +68,7 @@ export const PushNotificationCard: React.FC<PushNotificationCardProps> = ({ user
         setNotice('通知をONにしました！毎日20:00にピンチをお知らせします。');
       }
       setSupport(detectPushSupport());
+      onStatusChanged?.();
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : '通知設定の変更に失敗しました');
     } finally {

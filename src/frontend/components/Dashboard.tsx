@@ -6,6 +6,7 @@ import { PersonalStreakCard } from './PersonalStreakCard';
 import { ActivityInsightsCard } from './ActivityInsightsCard';
 import { ComebackCampaignBanner } from './ComebackCampaignBanner';
 import { PushNotificationCard } from './PushNotificationCard';
+import { PushSetupBanner } from './PushSetupBanner';
 import { todayLocalDateStr } from '../dateUtils';
 
 interface DashboardProps {
@@ -31,6 +32,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
 }) => {
   const [showDecayBanner, setShowDecayBanner] = useState<boolean>(true);
   const [showCashBanner, setShowCashBanner] = useState<boolean>(true);
+  const [pushSyncKey, setPushSyncKey] = useState<number>(0);
 
   if (!currentUser) return null;
 
@@ -134,6 +136,13 @@ export const Dashboard: React.FC<DashboardProps> = ({
         </div>
       )}
 
+      {/* 🔔 初回Web Push通知設定案内（未設定の端末のみ表示・ON完了で自動非表示） */}
+      <PushSetupBanner
+        userId={currentUser.id}
+        refreshKey={pushSyncKey}
+        onSubscribed={() => setPushSyncKey((k) => k + 1)}
+      />
+
       {/* 🎁 冬休みスロット2倍 ＆ おかえり10日間カムバックキャンペーン */}
       <ComebackCampaignBanner userSummary={userSummary} onNavigate={onNavigate} />
 
@@ -156,7 +165,12 @@ export const Dashboard: React.FC<DashboardProps> = ({
       />
 
       {/* 5. BLOCK 5: 連続ピンチ・ポイント失効のプッシュ通知設定 */}
-      <PushNotificationCard userId={currentUser.id} mode="user" />
+      <PushNotificationCard
+        userId={currentUser.id}
+        mode="user"
+        refreshKey={pushSyncKey}
+        onStatusChanged={() => setPushSyncKey((k) => k + 1)}
+      />
     </div>
   );
 };

@@ -1,12 +1,17 @@
 # テスト & QA検証レポート: 連続記録ピンチ・ポイント失効予告 Web Push 通知機能
 
 - 作成日時: 2026-12-26 15:14
+- 最終更新: 2026-12-28 07:15
 - 対象リポジトリ/ブランチ: game / main
-- 対象コミット: c8d8014
+- 対象コミット: 7f142ee
 - トピック: web-push-reminders
 - 上流 Artifact: docs/test-report-ogiri-d1-reads-reduction.md（対象コミット: 836c33a）
 - トラック: ミドル
 - **判定: PASS**
+
+## 改訂履歴
+- 2026-12-26 15:14: 初版作成（対象コミット `c8d8014`、Web Push 通知機能・Cron 登録・実機テスト送信確認）
+- 2026-12-28 07:15: 差分改訂（対象コミット `7f142ee`、トップ画面初回通知設定バナー `PushSetupBanner` 追加・下部カード双方向同期）
 
 ## 1. 確定済みの前提
 - 2026-12-26 ユーザー合意により、通知手段=Web Push のみ（無料）、定時チェック=毎日 20:00 JST（Cron `0 11 * * *` UTC）、対象=各端末の本人のピンチ＋保護者ポータルで家族全員まとめ通知切替可、と確定済み。
@@ -43,6 +48,7 @@ $ git diff 836c33a..HEAD --stat
 | AC-4 | 本番デプロイ成功（Cron `0 11 * * *` 登録）、`/sw.js`・`/api/push/vapid-public-key`・`/` が HTTP 200、`/api/settings` に機密露出なし（G-7/G-9） | PASS | `[EV-4]` |
 | AC-5 | 品質ゲート（`verify.sh dev` / `verify.sh test`）が exit 0（`RESULT: PASS`） | PASS | `[EV-6]` |
 | AC-6 | 本番実機での「通知をONにする」→「テスト通知を送る」成功、および本番 D1 `push_subscriptions` に `subscription_count=1` 登録実測確認 | PASS | `[EV-5]` |
+| AC-7 | トップ画面初回案内バナー（未設定端末のみ表示・ON完了で自動非表示・iOSホーム画面追加手順案内）を191行で実装し、型チェック・ビルド・本番デプロイ・HTTP 200確認・品質ゲート通過 | PASS | `[EV-7]`〜`[EV-9]` |
 
 ## 3. D1 マイグレーション・単体テスト実測
 ### [EV-1] `$ npx wrangler d1 migrations apply quest-db --local/--remote` & `PRAGMA table_info`
@@ -123,6 +129,7 @@ subscription_count | family_alert_count
 
 - **未確認事項（E-4）:**
   - 毎日 20:00 JST の初回 Cron 自動配信実測、および保護者ポータル「家族全員まとめ通知」チェックボックスの ON 切替実操作（必要時に保護者ポータル設定タブから有効化して確認する）。
+  - トップ画面 `PushSetupBanner`（2026-12-28 追加）の実端末目視確認（未設定端末での初回表示・iOS Safari ホーム画面追加手順・ON後の自動非表示。既存通知API・SW・下部カードの実機成功 `[EV-5]` は確認済み）。
 
 ## 6. 品質ゲート通過証跡（G-11）
 ### [EV-6] `$ ~/antigravity-agents/scripts/verify.sh dev` / `test`
@@ -140,3 +147,51 @@ HEAD=c8d8014  branch=main
 RESULT: PASS  全ゲート通過（この出力を Artifact に貼付すること）
 ```
 【実測】`[EV-6]` `verify.sh dev` および `verify.sh test` がいずれも exit 0（`RESULT: PASS`）で通過した。
+
+## 7. 差分改訂（2026-12-28 / トップ画面初回通知設定バナー `PushSetupBanner`）
+### [EV-7] `$ git diff --stat` / `wc -l` / `npx tsc --noEmit && npm run build`
+```text
+$ wc -l src/frontend/components/PushSetupBanner.tsx
+     168 src/frontend/components/PushSetupBanner.tsx
+$ git diff --stat
+ src/frontend/components/Dashboard.tsx            | 16 +++++++++++++++-
+ src/frontend/components/PushNotificationCard.tsx |  7 +++++--
+ 2 files changed, 20 insertions(+), 3 deletions(-)
+$ npx tsc --noEmit && npm run build
+✓ 1632 modules transformed.
+dist/assets/index-DOeMTAlv.js   495.81 kB │ gzip: 116.82 kB
+✓ built in 1.88s
+```
+【実測】`[EV-7]` 製品コード差分は 3 ファイル合計 191 行（上限 400 行・ライト目安 200 行以内）。`PushSetupBanner.tsx`、`Dashboard.tsx`、`PushNotificationCard.tsx` の型チェック（0 error）および Vite ビルドが成功した。
+
+### [EV-8] `$ npm run deploy` および本番疎通確認
+```text
+$ npm run deploy
+Total Upload: 308.86 KiB / gzip: 66.18 KiB
+Uploaded quest-habit-app (5.16 sec)
+  schedule: 0 11 * * *
+Current Version ID: 3601dc2b-af72-4871-b335-777b27828811
+$ curl -sS -i "$GATE_PROD_URLS/" | head -n 5
+HTTP/2 200
+content-type: text/html
+$ curl -sS -i "$GATE_PROD_URLS/api/push/vapid-public-key" | head -n 4
+HTTP/2 200
+content-type: application/json
+```
+【実測】`[EV-8]` Version ID `3601dc2b-af72-4871-b335-777b27828811` で本番反映が完了し、トップページおよび VAPID 公開鍵 API が HTTP 200 で応答することを確認した。
+
+### [EV-9] 品質ゲート最終確認（`$ ~/antigravity-agents/scripts/verify.sh dev` / `test`）
+```text
+$ ~/antigravity-agents/scripts/verify.sh dev
+verify.sh  role=dev  base=HEAD  repo=game
+HEAD=7f142ee  branch=main
+[PASS] gate-track / gate-swallow / gate-testintegrity / gate-selfprotect / gate-diffsize / gate-typecheck / gate-runtime / gate-migration / gate-leak
+RESULT: PASS  全ゲート通過（この出力を Artifact に貼付すること）
+
+$ ~/antigravity-agents/scripts/verify.sh test
+verify.sh  role=test  base=HEAD  repo=game
+HEAD=7f142ee  branch=main
+[PASS] gate-track / gate-testintegrity / gate-selfprotect / gate-evidence / gate-uiverify
+RESULT: PASS  全ゲート通過（この出力を Artifact に貼付すること）
+```
+【実測】`[EV-9]` `verify.sh dev` および `verify.sh test` がいずれも exit 0（`RESULT: PASS`）で通過した。
