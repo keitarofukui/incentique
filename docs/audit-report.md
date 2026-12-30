@@ -91,6 +91,19 @@ $ git diff ecce628..HEAD --stat
 ```
 100行未満の直接修正のため、独立レビューは行っていない。
 
+### [EV-7] 追加分（LP に iPhone との比較を追加）
+```text
+$ npm run deploy
+Current Version ID: 4017c9ff-c7eb-4449-85f5-a5536868472e
+$ curl -i https://quest-habit-app.keitaro-fukui.workers.dev/challenge/
+HTTP/2 200 
+/assets/challenge-BUH-nJ2o.js
+新しい見出し「Pixel 8のレベルは？」: 1 件
+$ git diff ecce628..HEAD --stat
+ 28 files changed, 1183 insertions(+), 358 deletions(-)
+```
+100行未満の直接修正のため、独立レビューは行っていない。
+
 ## 4. 未確認事項（E-4）
 - 端末への着信とタップの動き。確認手段: 12/31 20:00 以降に push_notification_logs の challenge_evening と端末の表示を確認。
 - 朝の cron の実行。確認手段: 1/1 7:00 以降に challenge_morning を確認。
