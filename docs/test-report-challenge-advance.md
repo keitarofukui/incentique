@@ -36,3 +36,18 @@ $ node --test（tests/ の challenge / challenge-launch / streak-rescue / settin
 ## 3. 未確認事項（E-4）
 - 本番で 1/1 の朝4時に💮が付くこと。確認手段: 前借りした人のチャレンジ画面を 1/1 に開く。
 - ポイントが増えるとホームのヘッダーが横にはみ出す既存の件（幅390pxで最大17px）は未対応。
+
+## 4. 本番反映
+【実測】本番の応答に前借りの項目があり、画面も新しい版になっている [EV-4]
+
+### [EV-4] デプロイと疎通（コミット c241120）
+```text
+$ npm run deploy
+Current Version ID: e29a9c78-cf7a-4455-bf97-9ec8525c4a42
+  schedule: 0 11 * * * / 0 22 * * *
+$ curl -i https://quest-habit-app.keitaro-fukui.workers.dev/
+HTTP/2 200 
+assets/index-CIaxMWZn.js
+$ curl https://quest-habit-app.keitaro-fukui.workers.dev/api/challenge/<user>（要点）
+today 2026-12-31 completedDays 0 1/1: {'done': [], 'complete': False, 'advanced': False}
+```
