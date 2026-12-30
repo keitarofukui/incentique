@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { API_ROUTES } from '../../shared/apiRoutes';
-import { CHALLENGE, CHALLENGE_ITEMS, CHALLENGE_MILESTONES, ChallengeProgress } from '../../shared/challenge';
+import { CHALLENGE, CHALLENGE_ITEMS, CHALLENGE_MILESTONES, ChallengeProgress, requiredItems } from '../../shared/challenge';
 import { TrainingMenu } from '../types';
 import { ChallengeItemCard } from './ChallengeItemCard';
+import { ChallengeStatus } from './ChallengeStatus';
 import { GachaResult } from './LuckyGachaModal';
 import { SuccessToast } from './SuccessToast';
 
@@ -11,6 +12,8 @@ interface ChallengeViewProps {
   onSuccess: () => void;
   onGachaResult: (result: GachaResult) => void;
 }
+
+const menuStorageKey = (userId: string, itemKey: string): string => `challenge_menu_${userId}_${itemKey}`;
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -28,6 +31,8 @@ interface RecordResponse extends Omit<GachaResult, 'actionTitle'> {
 export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onSuccess, onGachaResult }) => {
   const [progress, setProgress] = useState<ChallengeProgress | null>(null);
   const [menus, setMenus] = useState<TrainingMenu[]>([]);
+  const [menuIds, setMenuIds] = useState<Record<string, string | null>>(() =>
+    Object.fromEntries(CHALLENGE_ITEMS.map((i) => [i.key, localStorage.getItem(menuStorageKey(userId, i.key))])));
   const [error, setError] = useState<string>('');
   const [toast, setToast] = useState<string>('');
 
@@ -64,7 +69,15 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onSuccess,
     setToast(`✅「${menu.menu_name}」を記録しました！(+${data.finalEarnedPoints}pt)${data.challengeBonus > 0 ? ` 📅チャレンジボーナス+${data.challengeBonus}pt！` : ''}`);
     if (data.multiplier > 1) onGachaResult({ ...data, actionTitle: menu.menu_name });
     // 直後の再取得に失敗しても二重に記録できないよう、先に手元で済みにする
-    setProgress((p) => p && { ...p, days: p.days.map((d) => (d.date === p.today ? { ...d, done: [...d.done, itemKey] } : d)) });
+    setProgress((p) => {
+      if (!p) return p;
+      const usedToday = requiredItems(p.today).includes(itemKey) && !p.days.some((d) => d.date === p.today && d.done.includes(itemKey));
+      return {
+        ...p,
+        days: p.days.map((d) => (d.date === p.today && !d.done.includes(itemKey) ? { ...d, done: [...d.done, itemKey] } : d)),
+        rescue: p.rescue && !usedToday ? { ...p.rescue, left: p.rescue.left.filter((key) => key !== itemKey) } : p.rescue,
+      };
+    });
     onSuccess();
     try {
       await loadProgress();
@@ -82,12 +95,21 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onSuccess,
   );
   if (!progress) return errorBox || <p className="p-4 text-sm text-slate-700">読み込み中…</p>;
 
-  const { today, days, completedDays, awardedDays } = progress;
+  const { today, days, completedDays, awardedDays, rescue } = progress;
   const todayInfo = days.find((d) => d.date === today);
-  // 休んだ日は、残りの日曜に4種すべてやれば1日ずつ取り返せる
-  const missedCount = days.filter((d) => !d.complete && d.date < today).length;
+  const itemMenus = (keyword: string) => menus.filter((m) => m.menu_name.includes(keyword));
+  const selectedMenu = (key: string, keyword: string) => itemMenus(keyword).find((m) => m.id === menuIds[key]) ?? itemMenus(keyword)[0];
+  const itemPoints = Object.fromEntries(CHALLENGE_ITEMS.map((i) => [i.key, selectedMenu(i.key, i.keyword)?.default_points ?? 0]));
+  const rescueLeft = rescue?.left ?? [];
+  const rescueDate = rescue?.needed ? rescue.date : '';
+  const rescueLabels = CHALLENGE_ITEMS.filter((i) => rescueLeft.includes(i.key)).map((i) => i.label).join('・');
+  const doneToday = (key: string) => Boolean(todayInfo?.done.includes(key));
+  // 今日も必要な種目は、今日の分を先に済ませてから「きのうの分」のボタンを出す
+  const canRescue = (key: string) => rescueLeft.includes(key) && (doneToday(key) || !requiredItems(today).includes(key));
+  // きのうより前に休んだ日は、残りの日曜に4種すべてやれば1日ずつ取り返せる
+  const missedCount = days.filter((d) => !d.complete && d.date < today && d.date !== rescueDate).length;
   const makeupLeft = days.filter((d) => d.restDay && d.date >= today && d.done.length < CHALLENGE_ITEMS.length).length;
-  const reachable = completedDays + days.filter((d) => !d.complete && d.date >= today).length + Math.min(missedCount, makeupLeft);
+  const reachable = completedDays + days.filter((d) => !d.complete && d.date >= today).length + (rescueDate ? 1 : 0) + Math.min(missedCount, makeupLeft);
   const canMakeUpToday = Boolean(todayInfo?.restDay && todayInfo.done.length < CHALLENGE_ITEMS.length) && missedCount > 0;
   const next = CHALLENGE_MILESTONES.find((m) => completedDays < m.days);
   const goalText = !next ? '：全部達成！'
@@ -104,27 +126,37 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onSuccess,
         <div className="grid grid-cols-7 gap-1 text-center">
           {WEEKDAYS.map((w) => <div key={w} className="text-[11px] font-bold text-slate-700">{w}</div>)}
           {days.map((d, i) => {
-            const missed = d.date < today && !d.complete;
+            const canSave = d.date === rescueDate;
+            const missed = d.date < today && !d.complete && !canSave;
             const tone = d.complete ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
+              : canSave ? 'bg-orange-50 border-orange-400 text-orange-900'
               : missed ? 'bg-slate-100 border-slate-300 text-slate-600'
               : d.restDay ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-white border-slate-300 text-slate-800';
-            const mark = d.madeUp ? '🔁' : d.complete ? '✅' : missed ? '－' : d.restDay ? '🧘' : d.done.length > 0 ? `${d.done.length}/4` : '・';
+            const mark = d.madeUp || d.rescued ? '🔁' : d.complete ? '💮' : canSave ? '⏰' : missed ? '－' : d.restDay ? '🧘' : d.done.length > 0 ? `${d.done.length}/4` : '・';
             return (
               <div
                 key={d.date}
                 style={i === 0 ? { gridColumnStart: new Date(`${d.date}T00:00:00Z`).getUTCDay() + 1 } : undefined}
-                aria-label={`${Number(d.date.slice(8))}日 ${d.madeUp ? '振替で達成' : d.complete ? '達成' : missed ? '未達成' : d.restDay ? 'ヨガのみ' : `${d.done.length}/4`}`}
+                aria-label={`${Number(d.date.slice(8))}日 ${d.madeUp || d.rescued ? '取り返して達成' : d.complete ? '達成' : canSave ? '今日中なら取り返せる' : missed ? '未達成' : d.restDay ? 'ヨガのみ' : `${d.done.length}/4`}`}
                 className={`rounded-lg border py-1 ${tone} ${d.date === today ? 'ring-2 ring-sky-600' : ''}`}
               >
                 <div className="text-[11px] font-bold">{Number(d.date.slice(8))}</div>
-                <div className="text-sm font-black leading-5">{mark}</div>
+                <div className={`font-black leading-6 ${d.complete ? 'stamp-pop text-lg' : 'text-sm'}`}>{mark}</div>
               </div>
             );
           })}
         </div>
         <p className="text-xs text-slate-700">
-          日曜はオフ（🧘骨盤ヨガだけで達成）。日曜に4つ全部やると、休んだ日を1日取り返せます（🔁）。
+          4つやると💮がつきます。日曜はオフ（🧘骨盤ヨガだけで💮）。できなかった種目は、翌日にもう1回やれば取り返せます（🔁）。過ぎてしまった日も、日曜に4つ全部やると1日取り返せます。
         </p>
+        {rescueLabels && (
+          <p className="px-3 py-2 rounded-xl bg-orange-50 border border-orange-300 text-sm font-bold text-orange-900">
+            {rescue?.needed
+              ? `⏰ きのうの「${rescueLabels}」が残ってるよ。今日の分とは別にやれば、きのうも達成！（あさ4時まで）`
+              : `🔗 きのうの日曜が300pt未満なら、「${rescueLabels}」をもう1回ずつやって300ptに届けば「神」の連続がつながるよ（やらなくても日曜は達成）`}
+            {rescue?.needed && <span className="block text-xs mt-1">{todayInfo?.restDay ? '「神」の連続もつなぐなら、その種目を2回ずつやろう。' : ''}連続記録が途切れても、7日続ければまた連続ボーナスがもらえるよ。</span>}
+          </p>
+        )}
         {missedCount > 0 && makeupLeft > 0 && (
           <p className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-sm font-bold text-amber-900">
             {canMakeUpToday ? '🔁 今日4つ全部やれば、休んだ日を1日取り返せる！' : `💪 まだ間に合う！ 休んだ${missedCount}日のうち${Math.min(missedCount, makeupLeft)}日は、日曜の振替で取り返せるよ`}
@@ -132,20 +164,30 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onSuccess,
         )}
       </section>
 
+      <ChallengeStatus progress={progress} itemPoints={itemPoints} />
+
       <section className="p-4 rounded-2xl bg-white border border-emerald-300 shadow-md space-y-2">
         <h3 className="text-sm font-black text-emerald-900">
           {todayInfo ? '今日のメニュー' : today < CHALLENGE.start ? '1/1スタート！ 毎日のメニュー' : 'チャレンジは終了しました'}
         </h3>
+        {today < CHALLENGE.start && (
+          <p className="text-xs text-slate-700">いまは動画の下見ができます。1/1のあさ4時から、ここに「やりきった！」ボタンが出て、押すとポイントが入ります。</p>
+        )}
         <div className="space-y-2">
           {CHALLENGE_ITEMS.map((i) => (
             <ChallengeItemCard
               key={i.key}
               label={todayInfo?.restDay && i.key !== 'yoga' ? `${i.label}（${canMakeUpToday ? '振替' : '自由'}）` : i.label}
               icon={i.icon}
-              menus={menus.filter((m) => m.menu_name.includes(i.keyword))}
-              done={Boolean(todayInfo?.done.includes(i.key))}
+              menus={itemMenus(i.keyword)}
+              done={doneToday(i.key)}
               canRecord={Boolean(todayInfo)}
-              storageKey={`challenge_menu_${userId}_${i.key}`}
+              canRescue={canRescue(i.key)}
+              menu={selectedMenu(i.key, i.keyword)}
+              onSelect={(menuId) => {
+                setMenuIds((ids) => ({ ...ids, [i.key]: menuId }));
+                localStorage.setItem(menuStorageKey(userId, i.key), menuId);
+              }}
               onRecord={(menu) => record(menu, i.key)}
             />
           ))}

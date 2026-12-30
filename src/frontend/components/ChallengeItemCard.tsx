@@ -8,16 +8,17 @@ interface ChallengeItemCardProps {
   menus: TrainingMenu[];
   done: boolean;
   canRecord: boolean;
-  storageKey: string;
+  /** 今日の分は済んでいて、きのうの分としてもう1回記録できる */
+  canRescue: boolean;
+  menu: TrainingMenu | undefined;
+  onSelect: (menuId: string) => void;
   onRecord: (menu: TrainingMenu) => Promise<void>;
 }
 
 /** 種目1つ分：動画を開いて見て、そのまま記録する */
-export const ChallengeItemCard: React.FC<ChallengeItemCardProps> = ({ label, icon, menus, done, canRecord, storageKey, onRecord }) => {
+export const ChallengeItemCard: React.FC<ChallengeItemCardProps> = ({ label, icon, menus, done, canRecord, canRescue, menu, onSelect, onRecord }) => {
   const [open, setOpen] = useState<boolean>(false);
-  const [menuId, setMenuId] = useState<string | null>(() => localStorage.getItem(storageKey));
   const [saving, setSaving] = useState<boolean>(false);
-  const menu = menus.find((m) => m.id === menuId) ?? menus[0];
   const embedUrl = getYouTubeEmbedUrl(menu?.video_url);
 
   const record = async () => {
@@ -40,7 +41,7 @@ export const ChallengeItemCard: React.FC<ChallengeItemCardProps> = ({ label, ico
             <select
               aria-label={`${label}のメニュー`}
               value={menu?.id}
-              onChange={(e) => { setMenuId(e.target.value); localStorage.setItem(storageKey, e.target.value); }}
+              onChange={(e) => onSelect(e.target.value)}
               className="w-full px-2 py-2 rounded-lg border border-slate-300 bg-white text-slate-900 text-sm"
             >
               {menus.map((m) => <option key={m.id} value={m.id}>{m.menu_name}（{m.default_points}pt）</option>)}
@@ -51,10 +52,10 @@ export const ChallengeItemCard: React.FC<ChallengeItemCardProps> = ({ label, ico
           )}
         </div>
       )}
-      {menu && canRecord && !done && (
+      {menu && (canRescue || (canRecord && !done)) && (
         <div className="px-3 pb-3">
-          <button type="button" disabled={saving} onClick={record} className="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 disabled:opacity-60 text-white keep-white text-sm font-black">
-            {saving ? '記録中…' : `やりきった！ +${menu.default_points}pt`}
+          <button type="button" disabled={saving} onClick={record} className={`w-full py-2.5 rounded-xl disabled:opacity-60 text-white keep-white text-sm font-black ${canRescue ? 'bg-orange-700 hover:bg-orange-800' : 'bg-emerald-700 hover:bg-emerald-800'}`}>
+            {saving ? '記録中…' : `${canRescue ? '⏰ きのうの分をやりきった！' : 'やりきった！'} +${menu.default_points}pt`}
           </button>
         </div>
       )}

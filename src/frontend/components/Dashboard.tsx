@@ -8,7 +8,7 @@ import { ComebackCampaignBanner } from './ComebackCampaignBanner';
 import { PushNotificationCard } from './PushNotificationCard';
 import { PushSetupBanner } from './PushSetupBanner';
 import { todayLocalDateStr, todayLogicalDateStr } from '../dateUtils';
-import { CHALLENGE } from '../../shared/challenge';
+import { CHALLENGE, shiftDate } from '../../shared/challenge';
 
 interface DashboardProps {
   currentUser: User | null;
@@ -147,8 +147,8 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {/* 🎁 冬休みスロット2倍 ＆ おかえり10日間カムバックキャンペーン */}
       <ComebackCampaignBanner userSummary={userSummary} onNavigate={onNavigate} />
 
-      {/* 📅 1か月チャレンジの入口（期間終了後は非表示） */}
-      {todayLogicalDateStr() <= CHALLENGE.end && (
+      {/* 📅 1か月チャレンジの入口（最終日の分を取り返せる翌日まで表示） */}
+      {todayLogicalDateStr() <= shiftDate(CHALLENGE.end, 1) && (
         <button
           type="button"
           onClick={() => onNavigate('challenge')}
