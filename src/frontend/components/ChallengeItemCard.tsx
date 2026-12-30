@@ -2,21 +2,29 @@ import React, { useState } from 'react';
 import { TrainingMenu } from '../types';
 import { getYouTubeEmbedUrl } from '../youtube';
 
+/** いま記録すると、どの日の分になるか */
+export type RecordFor = 'today' | 'rescue' | 'advance';
+
+const BUTTONS: Record<RecordFor, { text: string; tone: string }> = {
+  today: { text: 'やりきった！', tone: 'bg-emerald-700 hover:bg-emerald-800' },
+  rescue: { text: '⏰ きのうの分をやりきった！', tone: 'bg-orange-700 hover:bg-orange-800' },
+  advance: { text: '⏩ 明日の分をやりきった！', tone: 'bg-sky-700 hover:bg-sky-800' },
+};
+
 interface ChallengeItemCardProps {
   label: string;
   icon: string;
   menus: TrainingMenu[];
   done: boolean;
-  canRecord: boolean;
-  /** 今日の分は済んでいて、きのうの分としてもう1回記録できる */
-  canRescue: boolean;
+  /** null なら記録ボタンを出さない */
+  recordFor: RecordFor | null;
   menu: TrainingMenu | undefined;
   onSelect: (menuId: string) => void;
   onRecord: (menu: TrainingMenu) => Promise<void>;
 }
 
 /** 種目1つ分：動画を開いて見て、そのまま記録する */
-export const ChallengeItemCard: React.FC<ChallengeItemCardProps> = ({ label, icon, menus, done, canRecord, canRescue, menu, onSelect, onRecord }) => {
+export const ChallengeItemCard: React.FC<ChallengeItemCardProps> = ({ label, icon, menus, done, recordFor, menu, onSelect, onRecord }) => {
   const [open, setOpen] = useState<boolean>(false);
   const [saving, setSaving] = useState<boolean>(false);
   const embedUrl = getYouTubeEmbedUrl(menu?.video_url);
@@ -52,10 +60,10 @@ export const ChallengeItemCard: React.FC<ChallengeItemCardProps> = ({ label, ico
           )}
         </div>
       )}
-      {menu && (canRescue || (canRecord && !done)) && (
+      {menu && recordFor && (
         <div className="px-3 pb-3">
-          <button type="button" disabled={saving} onClick={record} className={`w-full py-2.5 rounded-xl disabled:opacity-60 text-white keep-white text-sm font-black ${canRescue ? 'bg-orange-700 hover:bg-orange-800' : 'bg-emerald-700 hover:bg-emerald-800'}`}>
-            {saving ? '記録中…' : `${canRescue ? '⏰ きのうの分をやりきった！' : 'やりきった！'} +${menu.default_points}pt`}
+          <button type="button" disabled={saving} onClick={record} className={`w-full py-2.5 rounded-xl disabled:opacity-60 text-white keep-white text-sm font-black ${BUTTONS[recordFor].tone}`}>
+            {saving ? '記録中…' : `${BUTTONS[recordFor].text} +${menu.default_points}pt`}
           </button>
         </div>
       )}

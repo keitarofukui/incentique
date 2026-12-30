@@ -103,6 +103,8 @@ test('朝は連続日数つきの応援、夜は残り種目、済んでいれ�
   assert.equal(await pushText(two, 3, 'morning'), '☀️ 2日連続達成中！今日も頑張ろう|今日は「骨盤ヨガ」。あと5日で+1,000pt！|/?tab=challenge');
   assert.equal(await pushText({ ...two, 3: [0], 4: [0, 1] }, 4, 'evening'), '🔥 3日連続を守ろう！|あと「腹筋・腕立て」で今日も達成。あさ4時までOK！|/?tab=challenge');
   assert.equal(await pushText({ ...two, 3: [0], 4: ALL }, 4, 'evening'), null);
+  assert.equal(await pushText({ 0: ALL }, 1, 'evening'), null); // 12/31 に前借り済み
+  assert.match(await pushText({ 0: [0, 1] }, 1, 'evening'), /あと「腹筋・腕立て」で今日も達成/);
   assert.match(await pushText({}, 1, 'evening'), /^💪 今日の分、まだ間に合う！\|あと「骨盤ヨガ・HIIT・腹筋・腕立て」/);
 });
 

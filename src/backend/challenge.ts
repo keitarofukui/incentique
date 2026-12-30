@@ -1,5 +1,5 @@
 import type { D1Database } from '@cloudflare/workers-types';
-import { CHALLENGE, CHALLENGE_ITEMS, CHALLENGE_MILESTONES, ChallengeProgress, buildChallengeDays, findRescue, inChallenge, lentLogs, shiftDate } from '../shared/challenge';
+import { CHALLENGE, CHALLENGE_ITEMS, CHALLENGE_MILESTONES, ChallengeProgress, buildChallengeDays, eveLogs, findRescue, inChallenge, lentLogs, shiftDate } from '../shared/challenge';
 
 /**
  * 運動ログから達成日を集計し、未付与の節目ボーナスを付与する。
@@ -14,10 +14,10 @@ export async function syncChallenge(
   const { results: logs } = await db.prepare(
     `SELECT date(datetime(created_at, '+5 hours')) AS date, title_or_menu AS title, earned_points AS points FROM action_logs
      WHERE user_id = ? AND category = 'training'
-     AND created_at >= datetime(?, '-1 day') AND created_at < datetime(?, '+2 days')`
+     AND created_at >= datetime(?, '-2 days') AND created_at < datetime(?, '+2 days')`
   ).bind(userId, CHALLENGE.start, CHALLENGE.end).all<{ date: string; title: string; points: number }>();
 
-  const days = buildChallengeDays(logs);
+  const days = buildChallengeDays(logs, today);
   const completedDays = days.filter((d) => d.complete).length;
   const reached = CHALLENGE_MILESTONES.filter((m) => completedDays >= m.days);
 
@@ -45,6 +45,7 @@ export async function syncChallenge(
   const awarded = CHALLENGE_MILESTONES.filter((m) => paid.has(bonusId(m.days)));
   const recorded = [
     ...logs.filter((l) => inChallenge(l.date) && CHALLENGE_ITEMS.some((i) => l.title.includes(i.keyword))),
+    ...eveLogs(logs), // 開始前日に 1/1 の分を前借りした記録
     ...lentLogs(logs, shiftDate(CHALLENGE.end, 1)), // 最終日の分を翌日に取り返した記録
   ];
 

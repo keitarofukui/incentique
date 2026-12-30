@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { API_ROUTES } from '../../shared/apiRoutes';
-import { CHALLENGE, CHALLENGE_ITEMS, CHALLENGE_MILESTONES, ChallengeProgress, requiredItems } from '../../shared/challenge';
+import { CHALLENGE, CHALLENGE_ITEMS, CHALLENGE_MILESTONES, ChallengeProgress, requiredItems, shiftDate } from '../../shared/challenge';
 import { TrainingMenu } from '../types';
-import { ChallengeItemCard } from './ChallengeItemCard';
+import { ChallengeItemCard, RecordFor } from './ChallengeItemCard';
 import { ChallengeStatus } from './ChallengeStatus';
 import { GachaResult } from './LuckyGachaModal';
 import { SuccessToast } from './SuccessToast';
@@ -53,7 +53,7 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onSuccess,
       .catch((e) => reportError('動画メニューを読み込めませんでした', e));
   }, [loadProgress]);
 
-  const record = async (menu: TrainingMenu, itemKey: string) => {
+  const record = async (menu: TrainingMenu, itemKey: string, recordFor: RecordFor) => {
     setError('');
     let data: RecordResponse;
     try {
@@ -66,15 +66,16 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onSuccess,
       reportError('記録できませんでした', e);
       return;
     }
-    setToast(`✅「${menu.menu_name}」を記録しました！(+${data.finalEarnedPoints}pt)${data.challengeBonus > 0 ? ` 📅チャレンジボーナス+${data.challengeBonus}pt！` : ''}`);
+    setToast(`✅「${menu.menu_name}」を${recordFor === 'advance' ? '明日の分として' : ''}記録しました！(+${data.finalEarnedPoints}pt)${data.challengeBonus > 0 ? ` 📅チャレンジボーナス+${data.challengeBonus}pt！` : ''}`);
     if (data.multiplier > 1) onGachaResult({ ...data, actionTitle: menu.menu_name });
     // 直後の再取得に失敗しても二重に記録できないよう、先に手元で済みにする
     setProgress((p) => {
       if (!p) return p;
+      const filled = recordFor === 'advance' ? shiftDate(p.today, 1) : p.today;
       const usedToday = requiredItems(p.today).includes(itemKey) && !p.days.some((d) => d.date === p.today && d.done.includes(itemKey));
       return {
         ...p,
-        days: p.days.map((d) => (d.date === p.today && !d.done.includes(itemKey) ? { ...d, done: [...d.done, itemKey] } : d)),
+        days: p.days.map((d) => (d.date === filled && !d.done.includes(itemKey) ? { ...d, done: [...d.done, itemKey] } : d)),
         rescue: p.rescue && !usedToday ? { ...p.rescue, left: p.rescue.left.filter((key) => key !== itemKey) } : p.rescue,
       };
     });
@@ -106,6 +107,12 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onSuccess,
   const doneToday = (key: string) => Boolean(todayInfo?.done.includes(key));
   // 今日も必要な種目は、今日の分を先に済ませてから「きのうの分」のボタンを出す
   const canRescue = (key: string) => rescueLeft.includes(key) && (doneToday(key) || !requiredItems(today).includes(key));
+  const tomorrow = days.find((d) => d.date === shiftDate(today, 1));
+  // 前借りは、きのうの取り返しが残っていないときだけ。余った1回は取り返しに先に使われるため
+  const canAdvance = (key: string) => Boolean(tomorrow && requiredItems(tomorrow.date).includes(key) && !tomorrow.done.includes(key)) && !rescueDate;
+  const recordFor = (key: string): RecordFor | null =>
+    canRescue(key) ? 'rescue' : todayInfo && !doneToday(key) ? 'today' : canAdvance(key) ? 'advance' : null;
+  const todayDone = requiredItems(today).every(doneToday);
   // きのうより前に休んだ日は、残りの日曜に4種すべてやれば1日ずつ取り返せる
   const missedCount = days.filter((d) => !d.complete && d.date < today && d.date !== rescueDate).length;
   const makeupLeft = days.filter((d) => d.restDay && d.date >= today && d.done.length < CHALLENGE_ITEMS.length).length;
@@ -130,14 +137,15 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onSuccess,
             const missed = d.date < today && !d.complete && !canSave;
             const tone = d.complete ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
               : canSave ? 'bg-orange-50 border-orange-400 text-orange-900'
+              : d.advanced ? 'bg-sky-50 border-sky-400 text-sky-900'
               : missed ? 'bg-slate-100 border-slate-300 text-slate-600'
               : d.restDay ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-white border-slate-300 text-slate-800';
-            const mark = d.madeUp || d.rescued ? '🔁' : d.complete ? '💮' : canSave ? '⏰' : missed ? '－' : d.restDay ? '🧘' : d.done.length > 0 ? `${d.done.length}/4` : '・';
+            const mark = d.madeUp || d.rescued ? '🔁' : d.complete ? '💮' : d.advanced ? '⏩' : canSave ? '⏰' : missed ? '－' : d.restDay ? '🧘' : d.done.length > 0 ? `${d.done.length}/4` : '・';
             return (
               <div
                 key={d.date}
                 style={i === 0 ? { gridColumnStart: new Date(`${d.date}T00:00:00Z`).getUTCDay() + 1 } : undefined}
-                aria-label={`${Number(d.date.slice(8))}日 ${d.madeUp || d.rescued ? '取り返して達成' : d.complete ? '達成' : canSave ? '今日中なら取り返せる' : missed ? '未達成' : d.restDay ? 'ヨガのみ' : `${d.done.length}/4`}`}
+                aria-label={`${Number(d.date.slice(8))}日 ${d.madeUp || d.rescued ? '取り返して達成' : d.complete ? '達成' : d.advanced ? '前借り済み' : canSave ? '今日中なら取り返せる' : missed ? '未達成' : d.restDay ? 'ヨガのみ' : `${d.done.length}/4`}`}
                 className={`rounded-lg border py-1 ${tone} ${d.date === today ? 'ring-2 ring-sky-600' : ''}`}
               >
                 <div className="text-[11px] font-bold">{Number(d.date.slice(8))}</div>
@@ -147,7 +155,7 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onSuccess,
           })}
         </div>
         <p className="text-xs text-slate-700">
-          4つやると💮がつきます。日曜はオフ（🧘骨盤ヨガだけで💮）。できなかった種目は、翌日にもう1回やれば取り返せます（🔁）。過ぎてしまった日も、日曜に4つ全部やると1日取り返せます。
+          4つやると💮がつきます。日曜はオフ（🧘骨盤ヨガだけで💮）。できなかった種目は、翌日にもう1回やれば取り返せます（🔁）。過ぎてしまった日も、日曜に4つ全部やると1日取り返せます。予定がある日の分は、前の日に先にできます（⏩）。
           <a href="/challenge/" className="ml-1 font-bold text-sky-800 underline">目的といくら貯まるかを見る</a>
         </p>
         {rescueLabels && (
@@ -172,7 +180,13 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onSuccess,
           {todayInfo ? '今日のメニュー' : today < CHALLENGE.start ? '1/1スタート！ 毎日のメニュー' : 'チャレンジは終了しました'}
         </h3>
         {today < CHALLENGE.start && (
-          <p className="text-xs text-slate-700">いまは動画の下見ができます。1/1のあさ4時から、ここに「やりきった！」ボタンが出て、押すとポイントが入ります。</p>
+          <p className="text-xs text-slate-700">1/1の分を、今日のうちに先にできます（あさ4時まで）。ポイントは今日入り、💮は1/1になるとつきます。</p>
+        )}
+        {tomorrow && todayDone && !rescueDate && (
+          <p className="px-3 py-2 rounded-xl bg-sky-50 border border-sky-300 text-xs font-bold text-sky-900">
+            {tomorrow.advanced ? '⏩ 明日の分は完了！ 明日になると💮がつくよ。' : '⏩ 明日が忙しいなら、明日の分を先にやっておけるよ（1日分だけ）。'}
+            連続記録は前借りできないので、明日も何か1つ記録しよう。
+          </p>
         )}
         <div className="space-y-2">
           {CHALLENGE_ITEMS.map((i) => (
@@ -181,15 +195,14 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onSuccess,
               label={todayInfo?.restDay && i.key !== 'yoga' ? `${i.label}（${canMakeUpToday ? '振替' : '自由'}）` : i.label}
               icon={i.icon}
               menus={itemMenus(i.keyword)}
-              done={doneToday(i.key)}
-              canRecord={Boolean(todayInfo)}
-              canRescue={canRescue(i.key)}
+              done={todayInfo ? doneToday(i.key) : Boolean(tomorrow?.done.includes(i.key))}
+              recordFor={recordFor(i.key)}
               menu={selectedMenu(i.key, i.keyword)}
               onSelect={(menuId) => {
                 setMenuIds((ids) => ({ ...ids, [i.key]: menuId }));
                 localStorage.setItem(menuStorageKey(userId, i.key), menuId);
               }}
-              onRecord={(menu) => record(menu, i.key)}
+              onRecord={(menu) => record(menu, i.key, recordFor(i.key) ?? 'today')}
             />
           ))}
         </div>

@@ -57,7 +57,7 @@ test('平日は3種目では未達成、日曜はヨガのみで達成・ヨガ�
 });
 test('朝4時区切りと期間の端', async () => {
   const e = setup();
-  FOUR.forEach((t) => e.log('2026-12-31 18:59:59', t)); // 1/1 03:59 JST → 12/31扱い
+  FOUR.forEach((t) => e.log('2026-12-30 18:59:59', t)); // 12/31 03:59 JST → 12/30扱いで、前借りにもならない
   assert.equal((await syncChallenge(e.db, 'u', 'x')).completedDays, 0);
   FOUR.forEach((t) => e.log('2026-12-31 19:00:00', t)); // 1/1 04:00 JST
   e.log('2027-01-31 18:59:59', FOUR[0]);                // 2/1 03:59 JST → 1/31扱い
@@ -120,4 +120,43 @@ test('企画で貯まったポイントは対象4種と達成ボーナスだけ�
   for (let d = 1; d <= 7; d++) fill(e, d);
   e.log(at(2), '🧘 体幹プランク');
   assert.equal((await syncChallenge(e.db, 'u', '2027-01-07')).earnedPoints, 25 * 50 + 1000);
+});
+test('12/31 にやると 1/1 の分になる・💮は 1/1 になってから', async () => {
+  const e = setup();
+  FOUR.slice(0, 2).forEach((t) => e.log('2026-12-30 19:00:00', t)); // 12/31 04:00 JST
+  FOUR.slice(2).forEach((t) => e.log('2026-12-31 18:59:59', t));    // 1/1 03:59 JST
+  let r = await syncChallenge(e.db, 'u', '2026-12-31');
+  assert.equal(r.completedDays, 0); assert.equal(r.days[0].complete, false); assert.equal(r.days[0].advanced, true);
+  assert.equal(r.earnedPoints, 200);
+  r = await syncChallenge(e.db, 'u', '2027-01-01');
+  assert.equal(r.completedDays, 1); assert.equal(r.days[0].advanced, false); assert.equal(r.rescue, null);
+  assert.equal((await syncChallenge(e.db, 'u', '2027-01-02')).rescue, null); // 前借りした日を「残っている」と案内しない
+});
+test('前借りは翌日の1日分だけ・前借りした日にやった分はさらに翌日へ回る', async () => {
+  const e = setup();
+  for (let n = 0; n < 4; n++) FOUR.forEach((t) => e.log(at(4), t));
+  let r = await syncChallenge(e.db, 'u', '2027-01-07');
+  assert.deepEqual(r.days.slice(3, 7).map((d) => d.complete), [true, true, false, false]);
+  FOUR.forEach((t) => e.log(at(5), t));
+  r = await syncChallenge(e.db, 'u', '2027-01-07');
+  assert.deepEqual(r.days.slice(3, 7).map((d) => d.complete), [true, true, true, false]);
+});
+test('余った1回は、きのうの取り返しと日曜の振替を先に使い、二重に数えない', async () => {
+  const e = setup();
+  [5, 5].forEach((d) => FOUR.forEach((t) => e.log(at(d), t))); // 4日を休み、5日に2回ずつ
+  let r = await syncChallenge(e.db, 'u', '2027-01-05');
+  assert.equal(r.days[3].rescued, true); assert.deepEqual(r.days[5].done, []);
+  FOUR.forEach((t) => e.log(at(10), t)); // 休んだ日がある日曜は振替に使う
+  r = await syncChallenge(e.db, 'u', '2027-01-10');
+  assert.equal(r.days.filter((d) => d.madeUp).length, 1); assert.deepEqual(r.days[10].done, []);
+  FOUR.slice(1).forEach((t) => e.log(at(10), t));
+  assert.deepEqual((await syncChallenge(e.db, 'u', '2027-01-10')).days[10].done, ['hiit', 'abs', 'pushup']);
+});
+test('前借りだけで7日目が来たら、その日に1回だけボーナスが付く', async () => {
+  const e = setup();
+  for (let d = 1; d <= 6; d++) fill(e, d);
+  FOUR.forEach((t) => e.log(at(6), t));
+  assert.equal((await syncChallenge(e.db, 'u', '2027-01-06')).newBonus, 0);
+  assert.equal((await syncChallenge(e.db, 'u', '2027-01-07')).newBonus, 1000);
+  assert.equal((await syncChallenge(e.db, 'u', '2027-01-07')).newBonus, 0);
 });
