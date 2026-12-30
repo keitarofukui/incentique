@@ -9,6 +9,8 @@ import { createOgiriRoutes } from './ogiri/routes';
 import { createPushRoutes } from './push/pushRoutes';
 import { runDailyPushReminders } from './push/pushService';
 import { syncChallenge } from './challenge';
+import { NO_RESCUE, findStreakRescue, payRescuedBonus } from './streakRescue';
+import { shiftDate } from '../shared/challenge';
 
 export type Bindings = {
   DB: D1Database;
@@ -487,8 +489,17 @@ async function updateStreaks(db: any, userId: string): Promise<void> {
     }
   }
 
+  // 記録は保存済みなので、ここで失敗しても500にしない（再送による二重記録を防ぐ）。次の記録で計算し直す
+  let rescue = NO_RESCUE;
+  try {
+    rescue = await findStreakRescue(db, userId, logicalToday, { mid: midThreshold, god: godThreshold });
+  } catch (err) {
+    console.error('[CHALLENGE] streak rescue failed', err);
+  }
+
   // --- 1日の獲得量にもとづく判定（中級/神ストリーク＋ボリュームボーナス）---
   if (
+    rescue.lentPoints > 0 ||
     newLast50ptDate !== logicalToday ||
     newLast100ptDate !== logicalToday ||
     newLast300ptBonusDate !== logicalToday ||
@@ -536,6 +547,25 @@ async function updateStreaks(db: any, userId: string): Promise<void> {
         const diff = getDaysDifference(user.last_100pt_date, logicalToday);
         newCurrent100ptStreak = diff === 1 ? newCurrent100ptStreak + 1 : 1;
       }
+    }
+
+    // --- 1か月チャレンジ：翌日の取り返しで、きのう途切れた連続をつなぐ ---
+    // きのうに回した分を除くと今日が基準に届かないなら、きのうまでの連続に戻し、届いた時点で+1する
+    const yesterday = shiftDate(logicalToday, -1);
+    if (rescue.daily.run > 0) newCurrentStreak = rescue.daily.run + 1;
+    if (rescue.mid.run > 0) {
+      newLast50ptDate = rescue.mid.todayReached ? logicalToday : yesterday;
+      newCurrent50ptStreak = rescue.mid.run + (rescue.mid.todayReached ? 1 : 0);
+    }
+    if (rescue.god.run > 0) {
+      newLast100ptDate = rescue.god.todayReached ? logicalToday : yesterday;
+      newCurrent100ptStreak = rescue.god.run + (rescue.god.todayReached ? 1 : 0);
+    }
+    if (rescue.lentPoints > 0) {
+      updatesRequired = true;
+      const bonusFor = (run: number, multiplier: number) => (STREAK_MILESTONES.includes(run) ? run * multiplier : 0);
+      const target = Math.max(bonusFor(rescue.daily.run, dailyMultiplier), bonusFor(rescue.mid.run, midMultiplier), bonusFor(rescue.god.run, godMultiplier));
+      if (target > 0) await payRescuedBonus(db, userId, yesterday, target);
     }
 
     // --- ストリークボーナス目標額の算出（動的倍率適用）---
@@ -599,7 +629,9 @@ async function updateStreaks(db: any, userId: string): Promise<void> {
     } catch (_) {}
 
     for (const tier of VOLUME_BONUS_TIERS) {
-      if (todayPoints < tier.threshold) continue;
+      // 取り返し分はきのうの点なので、500pt以上の段には数えない（休んで翌日まとめるほうが得になるのを防ぐ）
+      const tierPoints = tier.ruleKey === 'bonus_300pt' ? todayPoints : todayPoints - rescue.lentPoints;
+      if (tierPoints < tier.threshold) continue;
       if (tierState[tier.column] === logicalToday) continue;
 
       const pts = Number.isFinite(rulePoints[tier.ruleKey]) ? rulePoints[tier.ruleKey] : tier.defaultPoints;
