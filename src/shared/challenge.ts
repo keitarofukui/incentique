@@ -29,6 +29,15 @@ export interface ChallengeDay {
   complete: boolean;
   /** 日曜の振替で取り返した日 */
   madeUp: boolean;
+  /** 翌日中に、足りない種目をやって取り返した日 */
+  rescued: boolean;
+}
+
+/** 今日中なら間に合う、きのうの分。needed=false は達成済みの日曜に休んだ種目（連続記録をつなぐ用） */
+export interface ChallengeRescue {
+  date: string;
+  needed: boolean;
+  left: string[];
 }
 
 export interface ChallengeProgress {
@@ -36,6 +45,14 @@ export interface ChallengeProgress {
   days: ChallengeDay[];
   completedDays: number;
   awardedDays: number[];
+  rescue: ChallengeRescue | null;
+  /** 対象4種の獲得ポイント（スロット倍率込み）と達成ボーナスの合計 */
+  earnedPoints: number;
+}
+
+interface ItemLog {
+  date: string;
+  title: string;
 }
 
 /** 日曜はオフ（骨盤ヨガのみで達成） */
@@ -52,16 +69,61 @@ function applyMakeups(days: ChallengeDay[]): void {
   }
 }
 
-export function buildChallengeDays(logs: Array<{ date: string; title: string }>): ChallengeDay[] {
+export const shiftDate = (date: string, days: number): string =>
+  new Date(Date.parse(date) + days * 86_400_000).toISOString().slice(0, 10);
+
+export const inChallenge = (date: string): boolean => date >= CHALLENGE.start && date <= CHALLENGE.end;
+
+/** その日に達成のために必要な種目 */
+export const requiredItems = (date: string): string[] =>
+  !inChallenge(date) ? [] : isRestDay(date) ? ['yoga'] : CHALLENGE_ITEMS.map((i) => i.key);
+
+export const itemLogs = <T extends ItemLog>(logs: T[], date: string, key: string): T[] => {
+  const item = CHALLENGE_ITEMS.find((i) => i.key === key);
+  return item ? logs.filter((l) => l.date === date && l.title.includes(item.keyword)) : [];
+};
+
+/** date の記録のうち、その日の達成に使わず前の日へ回せる回数 */
+const spareCount = (logs: ItemLog[], date: string, key: string): number =>
+  itemLogs(logs, date, key).length - (requiredItems(date).includes(key) ? 1 : 0);
+
+/** 前の日に無かった種目について、date の2回目の記録（連続記録では前の日の点として数える）。期間明けの 2/1 は今日の分が無いので1回目から */
+export const lentLogs = <T extends ItemLog>(logs: T[], date: string): T[] => {
+  const prev = shiftDate(date, -1);
+  if (!inChallenge(prev)) return [];
+  const own = inChallenge(date) ? 1 : 0;
+  return CHALLENGE_ITEMS.filter((i) => itemLogs(logs, prev, i.key).length === 0)
+    .flatMap((i) => itemLogs(logs, date, i.key).slice(own, own + 1));
+};
+
+export function buildChallengeDays(logs: ItemLog[]): ChallengeDay[] {
   const days: ChallengeDay[] = [];
-  const end = Date.parse(CHALLENGE.end);
-  for (let t = Date.parse(CHALLENGE.start); t <= end; t += 86_400_000) {
-    const date = new Date(t).toISOString().slice(0, 10);
-    const titles = logs.filter((l) => l.date === date).map((l) => l.title);
-    const done = CHALLENGE_ITEMS.filter((i) => titles.some((s) => s.includes(i.keyword))).map((i) => i.key as string);
-    const restDay = isRestDay(date);
-    days.push({ date, restDay, done, complete: restDay ? done.includes('yoga') : done.length === CHALLENGE_ITEMS.length, madeUp: false });
+  for (let date: string = CHALLENGE.start; date <= CHALLENGE.end; date = shiftDate(date, 1)) {
+    const done = CHALLENGE_ITEMS.map((i) => i.key as string).filter((key) => itemLogs(logs, date, key).length > 0);
+    const complete = requiredItems(date).every((key) => done.includes(key));
+    days.push({ date, restDay: isRestDay(date), done, complete, madeUp: false, rescued: false });
   }
+  days.forEach((day, i) => {
+    if (day.complete) return;
+    const nextDate = shiftDate(day.date, 1);
+    const missing = requiredItems(day.date).filter((key) => !day.done.includes(key));
+    if (!missing.every((key) => spareCount(logs, nextDate, key) > 0)) return;
+    day.complete = true;
+    day.rescued = true;
+    // 土曜の分に使った日曜の記録は、日曜の振替には数えない
+    const next = days[i + 1];
+    if (next) next.done = next.done.filter((key) => !missing.includes(key) || itemLogs(logs, nextDate, key).length > 1);
+  });
   applyMakeups(days);
   return days;
+}
+
+export function findRescue(days: ChallengeDay[], logs: ItemLog[], today: string): ChallengeRescue | null {
+  const day = days.find((d) => d.date < today && shiftDate(d.date, 1) === today);
+  if (!day) return null;
+  const needed = !day.complete;
+  if (!needed && !day.restDay) return null;
+  const left = (needed ? requiredItems(day.date) : CHALLENGE_ITEMS.map((i) => i.key as string))
+    .filter((key) => itemLogs(logs, day.date, key).length === 0 && spareCount(logs, today, key) <= 0);
+  return left.length > 0 ? { date: day.date, needed, left } : null;
 }

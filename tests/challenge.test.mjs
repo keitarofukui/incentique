@@ -86,3 +86,38 @@ test('日曜に4種すべてやると、前の休んだ日を1日だけ取り返
   assert.equal((await syncChallenge(e.db, 'u', 'x')).newBonus, 5000);
   assert.equal(e.points(), 10000);
 });
+test('翌日に足りない種目をもう1回やると取り返せる・1回だけや翌々日は不可', async () => {
+  const e = setup();
+  FOUR.slice(1).forEach((t) => e.log(at(4), t)); // 1/4 はヨガだけ抜けた
+  fill(e, 5);
+  let r = await syncChallenge(e.db, 'u', '2027-01-05');
+  assert.equal(r.days[3].complete, false); assert.deepEqual(r.rescue, { date: '2027-01-04', needed: true, left: ['yoga'] });
+  fill(e, 6); e.log(at(6), FOUR[0]);
+  assert.equal((await syncChallenge(e.db, 'u', '2027-01-06')).days[3].complete, false);
+  e.log(at(5), FOUR[0]);
+  r = await syncChallenge(e.db, 'u', '2027-01-05');
+  assert.equal(r.days[3].rescued, true); assert.equal(r.rescue, null); assert.equal(r.completedDays, 3);
+});
+test('土曜の分に使った日曜の記録は振替に数えない・1/31の分は2/1まで', async () => {
+  const e = setup();
+  FOUR.slice(1).forEach((t) => e.log(at(9), t === FOUR[1] ? 'x' : t)); fill(e, 8);
+  e.log(at(9), FOUR[0]); FOUR.forEach((t) => e.log(at(10), t)); // 9日はHIIT抜け、7日は全休
+  let r = await syncChallenge(e.db, 'u', '2027-01-10');
+  assert.equal(r.days[8].rescued, true); assert.equal(r.days.some((d) => d.madeUp), false);
+  e.log(at(10), FOUR[1]);
+  r = await syncChallenge(e.db, 'u', '2027-01-10');
+  assert.equal(r.days[8].rescued, true); assert.equal(r.days.filter((d) => d.madeUp).length, 1);
+  assert.equal((await syncChallenge(e.db, 'u', '2027-02-01')).rescue.left[0], 'yoga');
+  e.log('2027-02-01 03:00:00', FOUR[0]);
+  assert.equal((await syncChallenge(e.db, 'u', '2027-02-01')).days[30].rescued, true);
+  const before = (await syncChallenge(e.db, 'u', '2027-02-01')).earnedPoints;
+  e.log('2027-02-01 04:00:00', FOUR[0]); // 取り返しの後の余分な記録は企画の分に数えない
+  assert.equal((await syncChallenge(e.db, 'u', '2027-02-01')).earnedPoints, before);
+  assert.equal(before, 13 * 50);
+});
+test('企画で貯まったポイントは対象4種と達成ボーナスだけを数える', async () => {
+  const e = setup();
+  for (let d = 1; d <= 7; d++) fill(e, d);
+  e.log(at(2), '🧘 体幹プランク');
+  assert.equal((await syncChallenge(e.db, 'u', '2027-01-07')).earnedPoints, 25 * 50 + 1000);
+});

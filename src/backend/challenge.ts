@@ -1,5 +1,5 @@
 import type { D1Database } from '@cloudflare/workers-types';
-import { CHALLENGE, CHALLENGE_MILESTONES, ChallengeProgress, buildChallengeDays } from '../shared/challenge';
+import { CHALLENGE, CHALLENGE_ITEMS, CHALLENGE_MILESTONES, ChallengeProgress, buildChallengeDays, findRescue, inChallenge, lentLogs, shiftDate } from '../shared/challenge';
 
 /**
  * 運動ログから達成日を集計し、未付与の節目ボーナスを付与する。
@@ -12,10 +12,10 @@ export async function syncChallenge(
 ): Promise<ChallengeProgress & { newBonus: number }> {
   const bonusId = (days: number) => `log_challenge_${CHALLENGE.id}_${userId}_${days}`;
   const { results: logs } = await db.prepare(
-    `SELECT date(datetime(created_at, '+5 hours')) AS date, title_or_menu AS title FROM action_logs
+    `SELECT date(datetime(created_at, '+5 hours')) AS date, title_or_menu AS title, earned_points AS points FROM action_logs
      WHERE user_id = ? AND category = 'training'
      AND created_at >= datetime(?, '-1 day') AND created_at < datetime(?, '+2 days')`
-  ).bind(userId, CHALLENGE.start, CHALLENGE.end).all<{ date: string; title: string }>();
+  ).bind(userId, CHALLENGE.start, CHALLENGE.end).all<{ date: string; title: string; points: number }>();
 
   const days = buildChallengeDays(logs);
   const completedDays = days.filter((d) => d.complete).length;
@@ -42,11 +42,19 @@ export async function syncChallenge(
     paid.add(id);
   }
 
+  const awarded = CHALLENGE_MILESTONES.filter((m) => paid.has(bonusId(m.days)));
+  const recorded = [
+    ...logs.filter((l) => inChallenge(l.date) && CHALLENGE_ITEMS.some((i) => l.title.includes(i.keyword))),
+    ...lentLogs(logs, shiftDate(CHALLENGE.end, 1)), // 最終日の分を翌日に取り返した記録
+  ];
+
   return {
     today,
     days,
     completedDays,
-    awardedDays: CHALLENGE_MILESTONES.filter((m) => paid.has(bonusId(m.days))).map((m) => m.days),
+    awardedDays: awarded.map((m) => m.days),
+    rescue: findRescue(days, logs, today),
+    earnedPoints: [...recorded, ...awarded].reduce((sum, x) => sum + x.points, 0),
     newBonus,
   };
 }
