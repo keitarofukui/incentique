@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import ReactDOM from 'react-dom';
 import { Sparkles, X } from 'lucide-react';
+import { VisibleViewportFrame } from './VisibleViewportFrame';
 
 export interface GachaResult {
   basePoints: number;
@@ -75,14 +76,15 @@ export const LuckyGachaModal: React.FC<LuckyGachaModalProps> = ({ result, onClos
   return ReactDOM.createPortal(
     <div
       onClick={onClose}
-      className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-md animate-in fade-in zoom-in duration-300 overflow-y-auto"
+      className="fixed inset-0 z-[100] bg-slate-950/85 backdrop-blur-md animate-in fade-in duration-300"
     >
+      <VisibleViewportFrame>
       <div
         role="dialog"
         aria-modal="true"
         aria-label="ガチャ結果"
         onClick={(e) => e.stopPropagation()}
-        className={`relative w-full max-w-sm sm:max-w-md rounded-3xl p-5 sm:p-6 border-2 shadow-2xl space-y-4 sm:space-y-5 text-center my-auto max-h-[85vh] overflow-y-auto ${
+        className={`relative w-full max-w-sm sm:max-w-md rounded-3xl p-5 sm:p-6 border-2 shadow-2xl space-y-4 sm:space-y-5 text-center max-h-full overflow-y-auto animate-in zoom-in duration-300 ${
           isJackpot
             ? 'bg-gradient-to-b from-amber-950 via-slate-900 to-purple-950 border-amber-400 shadow-amber-500/30'
             : isSuper
@@ -172,6 +174,7 @@ export const LuckyGachaModal: React.FC<LuckyGachaModalProps> = ({ result, onClos
         </button>
 
       </div>
+      </VisibleViewportFrame>
     </div>,
     document.body
   );
