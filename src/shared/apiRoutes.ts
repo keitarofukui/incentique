@@ -16,6 +16,7 @@ export const API_ROUTES = {
   PUSH_UNSUBSCRIBE: '/api/push/unsubscribe',
   PUSH_PREFERENCES: '/api/push/preferences',
   PUSH_TEST: '/api/push/test',
+  CHALLENGE: '/api/challenge',
 } as const;
 
 /** 対決ポーリング API の現行クライアントバージョン（旧タブ強制遮断用） */

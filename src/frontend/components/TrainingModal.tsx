@@ -21,7 +21,7 @@ export const TrainingModal: React.FC<TrainingModalProps> = ({
   const defaultMenus: TrainingMenu[] = [
     { id: 'menu_hiit', menu_name: '🔥 HIIT 全身トレーニング', default_points: 100, video_url: 'https://youtu.be/VFywKvvNuWE?si=_BKuQ94p88T8i26q' },
     { id: 'menu_plank', menu_name: '🧘 体幹プランク', default_points: 50, video_url: 'https://youtu.be/4scc_lxw6L8?si=BtuMJBGMZF9OvqO4' },
-    { id: 'menu_pushup', menu_name: '💪 腕立て・自重トレーニング', default_points: 60, video_url: 'https://youtu.be/kUNR0pDlOok?si=RPgNQsqO17vWCBnB' },
+    { id: 'menu_pushup', menu_name: '💪 腕立て・自重トレーニング', default_points: 100, video_url: 'https://youtu.be/kUNR0pDlOok?si=RPgNQsqO17vWCBnB' },
   ];
 
   const [trainingMenus, setTrainingMenus] = useState<TrainingMenu[]>(defaultMenus);
@@ -193,7 +193,7 @@ export const TrainingModal: React.FC<TrainingModalProps> = ({
 
         // Show success toast
         const pts = data.finalEarnedPoints || finalPoints;
-        setSuccessMsg(`✅「${selectedMenu.menu_name}」を記録しました！(+${pts}pt)`);
+        setSuccessMsg(`✅「${selectedMenu.menu_name}」を記録しました！(+${pts}pt)${data.challengeBonus > 0 ? ` 📅チャレンジボーナス+${data.challengeBonus}pt！` : ''}`);
         setTimeout(() => setSuccessMsg(''), 4000);
 
         if (data.multiplier && data.multiplier > 1 && onGachaResult) {

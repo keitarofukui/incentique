@@ -7,7 +7,8 @@ import { ActivityInsightsCard } from './ActivityInsightsCard';
 import { ComebackCampaignBanner } from './ComebackCampaignBanner';
 import { PushNotificationCard } from './PushNotificationCard';
 import { PushSetupBanner } from './PushSetupBanner';
-import { todayLocalDateStr } from '../dateUtils';
+import { todayLocalDateStr, todayLogicalDateStr } from '../dateUtils';
+import { CHALLENGE } from '../../shared/challenge';
 
 interface DashboardProps {
   currentUser: User | null;
@@ -145,6 +146,18 @@ export const Dashboard: React.FC<DashboardProps> = ({
 
       {/* 🎁 冬休みスロット2倍 ＆ おかえり10日間カムバックキャンペーン */}
       <ComebackCampaignBanner userSummary={userSummary} onNavigate={onNavigate} />
+
+      {/* 📅 1か月チャレンジの入口（期間終了後は非表示） */}
+      {todayLogicalDateStr() <= CHALLENGE.end && (
+        <button
+          type="button"
+          onClick={() => onNavigate('challenge')}
+          className="w-full p-3 rounded-2xl bg-gradient-to-r from-emerald-50 to-sky-50 border border-emerald-400 shadow-md flex items-center justify-between gap-2 text-left"
+        >
+          <span className="text-sm font-black text-emerald-900">📅 {CHALLENGE.title}（最大+10,000pt）</span>
+          <span className="text-xs font-black text-sky-800 shrink-0">カレンダー ➔</span>
+        </button>
+      )}
 
       {/* 1. BLOCK 1 (TOP HERO CARD): 自分専用の連続記録 ＆ 全カテゴリ制覇 */}
       <PersonalStreakCard

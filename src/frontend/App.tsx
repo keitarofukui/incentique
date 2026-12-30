@@ -19,6 +19,7 @@ import { LuckyGachaModal, GachaResult } from './components/LuckyGachaModal';
 import { ParentPinAuthModal } from './components/ParentPinAuthModal';
 import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
 import { StreakBonusInfo } from './components/StreakBonusInfo';
+import { ChallengeView } from './components/ChallengeView';
 
 export const App: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
@@ -556,6 +557,10 @@ export const App: React.FC = () => {
                   onSuccess={handleActionSuccess}
                   onGachaResult={setGachaResult}
                 />
+              )}
+
+              {activeTab === 'challenge' && currentUser && (
+                <ChallengeView userId={currentUser.id} onNavigate={handleSetActiveTab} />
               )}
 
               {activeTab === 'action-logs' && (

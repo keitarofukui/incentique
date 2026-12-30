@@ -8,6 +8,7 @@ import { invalidateBattleListCache } from './ogiri/battleQueries';
 import { createOgiriRoutes } from './ogiri/routes';
 import { createPushRoutes } from './push/pushRoutes';
 import { runDailyPushReminders } from './push/pushService';
+import { syncChallenge } from './challenge';
 
 export type Bindings = {
   DB: D1Database;
@@ -2108,10 +2109,22 @@ app.post('/api/action-logs', async (c) => {
     // ストリーク更新
     await updateStreaks(c.env.DB, body.userId);
 
+    // 記録自体は保存済みなので、ここで失敗しても500にしない（再送による二重記録を防ぐ）。
+    // 未付与分は次の記録またはチャレンジ画面を開いた時に付与される。
+    let challengeBonus = 0;
+    if (body.category === 'training') {
+      try {
+        challengeBonus = (await syncChallenge(c.env.DB, body.userId, getLogicalDate())).newBonus;
+      } catch (err) {
+        console.error('[CHALLENGE] sync failed', err);
+      }
+    }
+
     return c.json({
       success: true,
       id,
       status: 'approved',
+      challengeBonus,
       basePoints,
       multiplier: gacha.multiplier,
       bonusTier: gacha.bonusTier,
@@ -2553,6 +2566,19 @@ app.put('/api/wish-items/:id/approve', async (c) => {
 
 app.route('/', createOgiriRoutes({ checkRateLimit, getLogicalDate, updateStreaks }));
 app.route('/', createPushRoutes({ checkRateLimit }));
+
+app.get(`${API_ROUTES.CHALLENGE}/:userId`, async (c) => {
+  try {
+    const userId = c.req.param('userId');
+    const user = await c.env.DB.prepare('SELECT id FROM users WHERE id = ?').bind(userId).first();
+    if (!user) return c.json({ success: false, error: 'ユーザーが見つかりません' }, 404);
+    return c.json({ success: true, progress: await syncChallenge(c.env.DB, userId, getLogicalDate()) });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    console.error('[CHALLENGE] error', message);
+    return c.json({ success: false, error: message }, 500);
+  }
+});
 
 // Static frontend assets are served by the platform (assets.directory in
 // wrangler.toml) before a request reaches the Worker, so anything landing here
