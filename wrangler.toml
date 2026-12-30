@@ -15,4 +15,4 @@ VAPID_PUBLIC_KEY = "BBL_VX5wfkizPAV-n-TIFZXhHCCJMXKq78HXF0KINiu2ugFpzAn9O-gUc5W9
 VAPID_SUBJECT = "mailto:push@incentiquest.app"
 
 [triggers]
-crons = ["0 11 * * *", "0 22 * * *", "0 2 31 12 *"]
+crons = ["0 11 * * *", "0 2,22 * * *"]

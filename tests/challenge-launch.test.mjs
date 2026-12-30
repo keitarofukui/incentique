@@ -151,11 +151,11 @@ test('夜の定期実行：連続記録の警告はチャレンジの通知に�
   const f = mock.method(globalThis, 'fetch', async () => { const status = failNext ? 500 : 201; failNext = false; return new Response(null, { status }); });
   const cron = async (expression, time) => {
     mock.timers.setTime(time); const tasks = [];
-    await worker.scheduled({ cron: expression }, env, { waitUntil: (p) => tasks.push(p) });
+    await worker.scheduled({ cron: expression, scheduledTime: time }, env, { waitUntil: (p) => tasks.push(p) });
     await Promise.all(tasks);
     return e.raw.prepare('SELECT alert_type t FROM push_notification_logs ORDER BY rowid').all().map((r) => r.t);
   };
-  assert.deepEqual(await cron('0 22 * * *', Date.UTC(2027, 0, 4, 22)), ['challenge_morning']);
+  assert.deepEqual(await cron('0 2,22 * * *', Date.UTC(2027, 0, 4, 22)), ['challenge_morning']);
   const stringify = mock.method(JSON, 'stringify');
   assert.deepEqual(await cron('0 11 * * *', Date.UTC(2027, 0, 5, 11)), ['challenge_morning', 'challenge_evening']);
   const sent = stringify.mock.calls.map((c) => c.arguments[0]).find((v) => v?.tag === 'quest-challenge');
@@ -169,7 +169,10 @@ test('夜の定期実行：連続記録の警告はチャレンジの通知に�
   // 12/31 の11時は前倒しの案内だけを送り、同じ日の20時の案内を止めない
   e.raw.exec('DELETE FROM push_notification_logs');
   const noonPush = mock.method(JSON, 'stringify');
-  assert.deepEqual(await cron('0 2 31 12 *', Date.UTC(2026, 11, 31, 2)), ['challenge_noon']);
+  assert.deepEqual(await cron('0 2,22 * * *', Date.UTC(2026, 11, 31, 2)), ['challenge_noon']);
+  const beforeNoon = f.mock.callCount();
+  await cron('0 2,22 * * *', Date.UTC(2027, 0, 5, 2)); // ほかの日の11時は送らない
+  assert.equal(f.mock.callCount(), beforeNoon);
   const guide = noonPush.mock.calls.map((c) => c.arguments[0]).find((v) => v?.tag === 'quest-challenge');
   noonPush.mock.restore();
   assert.match(guide.title, /約5万pt/);

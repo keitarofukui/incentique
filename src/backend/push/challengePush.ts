@@ -3,10 +3,10 @@ import { TOTALS } from '../../shared/challengeSimulation';
 import { syncChallenge } from '../challenge';
 import { evaluateUserPushAlerts, PushAlertPayload, PushEnv, PushSubscriptionRow, PushUserRow, sendOnceWithLog } from './pushService';
 
-/** 毎朝7時（日本時間）の cron。wrangler.toml と揃える */
-export const MORNING_CRON = '0 22 * * *';
-/** 2026/12/31 の11時（日本時間）に1回だけ送る前倒しの案内。wrangler.toml と揃える */
-export const NOON_CRON = '0 2 31 12 *';
+/** 毎日11時と朝7時（日本時間）の cron。無料枠は全アプリで5本までなので1本にまとめる。wrangler.toml と揃える */
+export const DAYTIME_CRON = '0 2,22 * * *';
+/** 11時（日本時間）の回の UTC の時 */
+export const NOON_UTC_HOUR = 2;
 
 export type PushSlot = 'morning' | 'noon' | 'evening';
 
@@ -69,6 +69,8 @@ async function appStreakAtRisk(env: PushEnv, userId: string, today: string): Pro
 export async function runChallengePush(env: PushEnv, today: string, slot: PushSlot): Promise<Set<string>> {
   const streakTold = new Set<string>();
   const launch = LAUNCHES[`${today} ${slot}`];
+  // 11時は LAUNCHES に載せた日だけ送る
+  if (slot === 'noon' && !launch) return streakTold;
   // 最終日の分を取り返せる翌日まで
   if (!launch && !(today >= CHALLENGE.start && today <= shiftDate(CHALLENGE.end, 1))) return streakTold;
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
