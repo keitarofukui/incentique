@@ -202,9 +202,9 @@ export const WinterCampaignLP: React.FC = () => {
               <div className="p-3 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-start justify-between gap-2">
                 <div>
                   <div className="font-black text-emerald-900">💪 運動 2種目</div>
-                  <p className="text-slate-700 mt-0.5">プランク(50pt)＋腕立て(70pt) / HIITなら1発70〜100pt</p>
+                  <p className="text-slate-700 mt-0.5">プランク(50pt)＋自重の腕立て(100pt) / HIITなら1発100pt</p>
                 </div>
-                <span className="font-mono font-black text-emerald-800 shrink-0 text-sm">120 pt</span>
+                <span className="font-mono font-black text-emerald-800 shrink-0 text-sm">150 pt</span>
               </div>
               <div className="p-3 rounded-2xl bg-orange-50 border border-orange-200 flex items-start justify-between gap-2">
                 <div>
@@ -222,7 +222,7 @@ export const WinterCampaignLP: React.FC = () => {
               </div>
             </div>
             <div className="rounded-xl bg-amber-100/80 border border-amber-300 px-3 py-2 text-xs font-bold text-slate-900 flex flex-col sm:flex-row sm:items-center justify-between gap-1">
-              <span>👉 50 + 120 + 100 + 30 ＝ <strong className="text-amber-800">これで1日 300pt 余裕で達成！</strong></span>
+              <span>👉 50 + 150 + 100 + 30 ＝ 330pt！ <strong className="text-amber-800">これで1日 300pt 余裕で達成！</strong></span>
               <span className="text-[11px] text-sky-900">＋漫画レビュー(30pt)＆大喜利1答足せば全6カテゴリ制覇で毎日+100pt！</span>
             </div>
           </div>
