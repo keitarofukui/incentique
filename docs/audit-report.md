@@ -78,6 +78,19 @@ content-type: application/json
 ```
 反映の5秒後は /challenge/ が404で、その後の再確認で200になった。DB の変更は無く、マイグレーションは不要。
 
+### [EV-6] 追加分（ホーム上部とログイン画面のリンクを /challenge/ へ差し替え）
+```text
+$ npm run deploy
+Current Version ID: a3914910-66b4-44bb-83b9-918f27b764f2
+$ curl -i https://quest-habit-app.keitaro-fukui.workers.dev/
+HTTP/2 200 
+/assets/index-SnmlMkFN.js
+新しい文言「pt貯めよう」: 1 件 / "/winter/" へのリンク: 0 件
+$ git diff ecce628..HEAD --stat
+ 28 files changed, 1139 insertions(+), 363 deletions(-)
+```
+100行未満の直接修正のため、独立レビューは行っていない。
+
 ## 4. 未確認事項（E-4）
 - 端末への着信とタップの動き。確認手段: 12/31 20:00 以降に push_notification_logs の challenge_evening と端末の表示を確認。
 - 朝の cron の実行。確認手段: 1/1 7:00 以降に challenge_morning を確認。
