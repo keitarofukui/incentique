@@ -73,3 +73,16 @@ test('他の人の記録は数えない・同時実行でも二重付与しな�
   await Promise.all([1, 2, 3].map(() => syncChallenge(e.db, 'u', 'x')));
   assert.equal(e.points(), 1000);
 });
+test('日曜に4種すべてやると、前の休んだ日を1日だけ取り返せる', async () => {
+  const e = setup();
+  for (let d = 1; d <= 31; d++) if (d !== 5 && d !== 6) fill(e, d);
+  FOUR.slice(1).forEach((t) => e.log(at(3), t)); // 休む前の日曜は貯金にならない
+  assert.equal((await syncChallenge(e.db, 'u', 'x')).completedDays, 29);
+  FOUR.slice(1).forEach((t) => e.log(at(10), t));
+  const r = await syncChallenge(e.db, 'u', 'x');
+  assert.equal(r.completedDays, 30); assert.equal(r.days[4].madeUp, true); assert.equal(r.days[5].complete, false);
+  assert.equal(e.points(), 5000);
+  FOUR.slice(1).forEach((t) => e.log(at(31), t)); // 最終日の日曜でも間に合う
+  assert.equal((await syncChallenge(e.db, 'u', 'x')).newBonus, 5000);
+  assert.equal(e.points(), 10000);
+});

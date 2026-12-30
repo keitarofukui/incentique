@@ -4,6 +4,7 @@ import { Dumbbell, Send, Plus, Play, ExternalLink, Sparkles, Trash2 } from 'luci
 
 import { GachaResult } from './LuckyGachaModal';
 import { SuccessToast } from './SuccessToast';
+import { getYouTubeEmbedUrl } from '../youtube';
 
 interface TrainingModalProps {
   currentUser: User | null;
@@ -72,21 +73,6 @@ export const TrainingModal: React.FC<TrainingModalProps> = ({
         });
       }, 100);
     }
-  };
-
-  const getYouTubeEmbedUrl = (url?: string) => {
-    if (!url) return null;
-    let videoId = '';
-
-    if (url.includes('youtu.be/')) {
-      const parts = url.split('youtu.be/')[1];
-      videoId = parts.split('?')[0];
-    } else if (url.includes('watch?v=')) {
-      const parts = url.split('watch?v=')[1];
-      videoId = parts.split('&')[0];
-    }
-
-    return videoId ? `https://www.youtube.com/embed/${videoId}` : null;
   };
 
   const handleAddTrainingMenu = async (e: React.FormEvent) => {

@@ -1,56 +1,101 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { API_ROUTES } from '../../shared/apiRoutes';
 import { CHALLENGE, CHALLENGE_ITEMS, CHALLENGE_MILESTONES, ChallengeProgress } from '../../shared/challenge';
+import { TrainingMenu } from '../types';
+import { ChallengeItemCard } from './ChallengeItemCard';
+import { GachaResult } from './LuckyGachaModal';
+import { SuccessToast } from './SuccessToast';
 
 interface ChallengeViewProps {
   userId: string;
-  onNavigate: (tab: string) => void;
+  onSuccess: () => void;
+  onGachaResult: (result: GachaResult) => void;
 }
 
 const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
 
-export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onNavigate }) => {
-  const [progress, setProgress] = useState<ChallengeProgress | null>(null);
-  const [error, setError] = useState<string>('');
+/** 失敗時はサーバーの原文を含むエラーを投げる */
+async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(url, init);
+  if (!res.ok) throw new Error(`(${res.status}) ${await res.text()}`);
+  return res.json();
+}
 
-  useEffect(() => {
-    let stale = false;
-    const load = async () => {
-      setProgress(null);
-      setError('');
-      try {
-        const res = await fetch(`${API_ROUTES.CHALLENGE}/${encodeURIComponent(userId)}`);
-        if (!res.ok) {
-          const body = await res.text();
-          console.error('[CHALLENGE] failed', res.status, body);
-          if (!stale) setError(`読み込みに失敗しました (${res.status}): ${body}`);
-          return;
-        }
-        const data: { progress: ChallengeProgress } = await res.json();
-        if (!stale) setProgress(data.progress);
-      } catch (e) {
-        console.error('[CHALLENGE] network error', e);
-        if (!stale) setError('通信に失敗しました。開き直してください。');
-      }
-    };
-    load();
-    return () => { stale = true; };
+interface RecordResponse extends Omit<GachaResult, 'actionTitle'> {
+  challengeBonus: number;
+}
+
+export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onSuccess, onGachaResult }) => {
+  const [progress, setProgress] = useState<ChallengeProgress | null>(null);
+  const [menus, setMenus] = useState<TrainingMenu[]>([]);
+  const [error, setError] = useState<string>('');
+  const [toast, setToast] = useState<string>('');
+
+  const loadProgress = useCallback(async () => {
+    const data = await requestJson<{ progress: ChallengeProgress }>(`${API_ROUTES.CHALLENGE}/${encodeURIComponent(userId)}`);
+    setProgress(data.progress);
   }, [userId]);
 
-  if (error) return <p role="alert" className="p-4 rounded-2xl bg-rose-50 border border-rose-300 text-rose-900 text-sm break-all">{error}</p>;
-  if (!progress) return <p className="p-4 text-sm text-slate-700">読み込み中…</p>;
+  const reportError = (label: string, e: unknown) => {
+    console.error('[CHALLENGE]', label, e);
+    setError(`${label}: ${e instanceof Error ? e.message : String(e)}`);
+  };
+
+  useEffect(() => {
+    loadProgress().catch((e) => reportError('カレンダーを読み込めませんでした', e));
+    requestJson<{ menus: TrainingMenu[] }>('/api/training-menus')
+      .then((data) => setMenus(data.menus))
+      .catch((e) => reportError('動画メニューを読み込めませんでした', e));
+  }, [loadProgress]);
+
+  const record = async (menu: TrainingMenu, itemKey: string) => {
+    setError('');
+    let data: RecordResponse;
+    try {
+      data = await requestJson<RecordResponse>('/api/action-logs', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, category: 'training', titleOrMenu: menu.menu_name, earnedPoints: menu.default_points }),
+      });
+    } catch (e) {
+      reportError('記録できませんでした', e);
+      return;
+    }
+    setToast(`✅「${menu.menu_name}」を記録しました！(+${data.finalEarnedPoints}pt)${data.challengeBonus > 0 ? ` 📅チャレンジボーナス+${data.challengeBonus}pt！` : ''}`);
+    if (data.multiplier > 1) onGachaResult({ ...data, actionTitle: menu.menu_name });
+    // 直後の再取得に失敗しても二重に記録できないよう、先に手元で済みにする
+    setProgress((p) => p && { ...p, days: p.days.map((d) => (d.date === p.today ? { ...d, done: [...d.done, itemKey] } : d)) });
+    onSuccess();
+    try {
+      await loadProgress();
+    } catch (e) {
+      reportError('記録は完了しましたが、カレンダーを更新できませんでした', e);
+    }
+  };
+
+  // 記録ボタンは画面の下のほうにあるため、どこを見ていても気づくよう下部に固定する
+  const errorBox = error && (
+    <div role="alert" className="fixed inset-x-4 bottom-5 z-[45] max-w-md mx-auto p-4 rounded-2xl bg-rose-50 border-2 border-rose-400 shadow-2xl text-rose-900 text-sm break-all flex items-start gap-2">
+      <span className="flex-1">{error}</span>
+      <button type="button" onClick={() => setError('')} className="font-black shrink-0">閉じる</button>
+    </div>
+  );
+  if (!progress) return errorBox || <p className="p-4 text-sm text-slate-700">読み込み中…</p>;
 
   const { today, days, completedDays, awardedDays } = progress;
   const todayInfo = days.find((d) => d.date === today);
-  // 休んだ日があると届かなくなる節目（31日）は「次の目標」に出さない
-  const reachable = completedDays + days.filter((d) => !d.complete && d.date >= today).length;
+  // 休んだ日は、残りの日曜に4種すべてやれば1日ずつ取り返せる
+  const missedCount = days.filter((d) => !d.complete && d.date < today).length;
+  const makeupLeft = days.filter((d) => d.restDay && d.date >= today && d.done.length < CHALLENGE_ITEMS.length).length;
+  const reachable = completedDays + days.filter((d) => !d.complete && d.date >= today).length + Math.min(missedCount, makeupLeft);
+  const canMakeUpToday = Boolean(todayInfo?.restDay && todayInfo.done.length < CHALLENGE_ITEMS.length) && missedCount > 0;
   const next = CHALLENGE_MILESTONES.find((m) => completedDays < m.days);
   const goalText = !next ? '：全部達成！'
     : next.days > reachable ? ''
     : `：あと${next.days - completedDays}日で+${next.points.toLocaleString()}pt`;
 
   return (
-    <div className="max-w-2xl mx-auto space-y-3">
+    <div className="max-w-2xl mx-auto space-y-3" onPointerDown={() => setToast('')}>
       <section className="p-4 rounded-2xl bg-white border border-sky-300 shadow-md space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-base font-black text-sky-900">📅 {CHALLENGE.title}</h2>
@@ -63,12 +108,12 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onNavigate
             const tone = d.complete ? 'bg-emerald-50 border-emerald-400 text-emerald-900'
               : missed ? 'bg-slate-100 border-slate-300 text-slate-600'
               : d.restDay ? 'bg-rose-50 border-rose-200 text-rose-900' : 'bg-white border-slate-300 text-slate-800';
-            const mark = d.complete ? '✅' : missed ? '－' : d.restDay ? '🧘' : d.done.length > 0 ? `${d.done.length}/4` : '・';
+            const mark = d.madeUp ? '🔁' : d.complete ? '✅' : missed ? '－' : d.restDay ? '🧘' : d.done.length > 0 ? `${d.done.length}/4` : '・';
             return (
               <div
                 key={d.date}
                 style={i === 0 ? { gridColumnStart: new Date(`${d.date}T00:00:00Z`).getUTCDay() + 1 } : undefined}
-                aria-label={`${Number(d.date.slice(8))}日 ${d.complete ? '達成' : missed ? '未達成' : d.restDay ? 'ヨガのみ' : `${d.done.length}/4`}`}
+                aria-label={`${Number(d.date.slice(8))}日 ${d.madeUp ? '振替で達成' : d.complete ? '達成' : missed ? '未達成' : d.restDay ? 'ヨガのみ' : `${d.done.length}/4`}`}
                 className={`rounded-lg border py-1 ${tone} ${d.date === today ? 'ring-2 ring-sky-600' : ''}`}
               >
                 <div className="text-[11px] font-bold">{Number(d.date.slice(8))}</div>
@@ -78,26 +123,33 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onNavigate
           })}
         </div>
         <p className="text-xs text-slate-700">
-          日曜はオフ（🧘骨盤ヨガだけで達成）。日曜も「神」の連続を続けるには、1日の素点が合計300pt必要です。
+          日曜はオフ（🧘骨盤ヨガだけで達成）。日曜に4つ全部やると、休んだ日を1日取り返せます（🔁）。
         </p>
+        {missedCount > 0 && makeupLeft > 0 && (
+          <p className="px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-sm font-bold text-amber-900">
+            {canMakeUpToday ? '🔁 今日4つ全部やれば、休んだ日を1日取り返せる！' : `💪 まだ間に合う！ 休んだ${missedCount}日のうち${Math.min(missedCount, makeupLeft)}日は、日曜の振替で取り返せるよ`}
+          </p>
+        )}
       </section>
 
       <section className="p-4 rounded-2xl bg-white border border-emerald-300 shadow-md space-y-2">
         <h3 className="text-sm font-black text-emerald-900">
           {todayInfo ? '今日のメニュー' : today < CHALLENGE.start ? '1/1スタート！ 毎日のメニュー' : 'チャレンジは終了しました'}
         </h3>
-        <div className="grid grid-cols-2 gap-2">
-          {CHALLENGE_ITEMS.filter((i) => !todayInfo?.restDay || i.key === 'yoga').map((i) => (
-            <div key={i.key} className="px-3 py-2 rounded-xl border border-slate-300 text-sm font-bold text-slate-900">
-              {todayInfo?.done.includes(i.key) ? '✅' : i.icon} {i.label}
-            </div>
+        <div className="space-y-2">
+          {CHALLENGE_ITEMS.map((i) => (
+            <ChallengeItemCard
+              key={i.key}
+              label={todayInfo?.restDay && i.key !== 'yoga' ? `${i.label}（${canMakeUpToday ? '振替' : '自由'}）` : i.label}
+              icon={i.icon}
+              menus={menus.filter((m) => m.menu_name.includes(i.keyword))}
+              done={Boolean(todayInfo?.done.includes(i.key))}
+              canRecord={Boolean(todayInfo)}
+              storageKey={`challenge_menu_${userId}_${i.key}`}
+              onRecord={(menu) => record(menu, i.key)}
+            />
           ))}
         </div>
-        {todayInfo && !todayInfo.complete && (
-          <button type="button" onClick={() => onNavigate('training')} className="w-full py-2.5 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white keep-white text-sm font-black">
-            トレーニングを記録する
-          </button>
-        )}
       </section>
 
       <section className="p-4 rounded-2xl bg-white border border-amber-300 shadow-md space-y-2">
@@ -113,6 +165,9 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onNavigate
           ))}
         </div>
       </section>
+      {/* 末尾に置く：先頭だと表示・消去のたびに space-y の余白で画面がずれる */}
+      <SuccessToast message={toast} />
+      {errorBox}
     </div>
   );
 };

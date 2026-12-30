@@ -560,7 +560,7 @@ export const App: React.FC = () => {
               )}
 
               {activeTab === 'challenge' && currentUser && (
-                <ChallengeView userId={currentUser.id} onNavigate={handleSetActiveTab} />
+                <ChallengeView key={currentUser.id} userId={currentUser.id} onSuccess={handleActionSuccess} onGachaResult={setGachaResult} />
               )}
 
               {activeTab === 'action-logs' && (

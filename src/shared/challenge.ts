@@ -27,6 +27,8 @@ export interface ChallengeDay {
   restDay: boolean;
   done: string[];
   complete: boolean;
+  /** 日曜の振替で取り返した日 */
+  madeUp: boolean;
 }
 
 export interface ChallengeProgress {
@@ -39,6 +41,17 @@ export interface ChallengeProgress {
 /** 日曜はオフ（骨盤ヨガのみで達成） */
 export const isRestDay = (date: string): boolean => new Date(`${date}T00:00:00Z`).getUTCDay() === 0;
 
+/** 日付順の days に対し、4種すべてやった日曜1回につき、それより前の未達成日を1日だけ達成に変える */
+function applyMakeups(days: ChallengeDay[]): void {
+  for (const sunday of days.filter((d) => d.restDay && d.done.length === CHALLENGE_ITEMS.length)) {
+    const missed = days.find((d) => d.date < sunday.date && !d.complete);
+    if (missed) {
+      missed.complete = true;
+      missed.madeUp = true;
+    }
+  }
+}
+
 export function buildChallengeDays(logs: Array<{ date: string; title: string }>): ChallengeDay[] {
   const days: ChallengeDay[] = [];
   const end = Date.parse(CHALLENGE.end);
@@ -47,7 +60,8 @@ export function buildChallengeDays(logs: Array<{ date: string; title: string }>)
     const titles = logs.filter((l) => l.date === date).map((l) => l.title);
     const done = CHALLENGE_ITEMS.filter((i) => titles.some((s) => s.includes(i.keyword))).map((i) => i.key as string);
     const restDay = isRestDay(date);
-    days.push({ date, restDay, done, complete: restDay ? done.includes('yoga') : done.length === CHALLENGE_ITEMS.length });
+    days.push({ date, restDay, done, complete: restDay ? done.includes('yoga') : done.length === CHALLENGE_ITEMS.length, madeUp: false });
   }
+  applyMakeups(days);
   return days;
 }

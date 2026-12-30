@@ -2,9 +2,9 @@
 
 - 作成日時: 2026-12-30 17:31
 - 対象リポジトリ/ブランチ: game / main
-- 対象コミット: 66f706c（未コミット差分を対象）
+- 対象コミット: 4d54e1f（未コミット差分を対象）
 - トピック: monthly-challenge-202701
-- 上流 Artifact: docs/test-report.md（対象コミット: 66f706c）
+- 上流 Artifact: docs/test-report.md（対象コミット: 4d54e1f）
 - トラック: ミドル
 - 独立レビュー: @verifier（別コンテキスト）。初回判定 [rejected]（理由は本番メニューの素点が未更新の1件のみ）
 - **判定: PASS**（差し戻し理由は [EV-2] で解消。解消の確認は実装側が実施し、再レビューは行っていない）
@@ -57,6 +57,20 @@ $ git diff 2c638f2..HEAD --stat -- src migrations   # docs/adversary-report.md
 76 files changed, 12602 insertions(+), 1408 deletions(-)
 $ git diff 2c638f2..HEAD --stat -- src migrations   # docs/code-review.md
 76 files changed, 12602 insertions(+), 1408 deletions(-)
+```
+
+## 2-3. 第2版の反映
+独立レビュー（@verifier）は [rejected]。案内文と判定の食い違い1件と、任意の改善3件をすべて修正し、実装側が実画面で確認した。再レビューは行っていない。
+
+### [EV-4] 第2版のデプロイと疎通
+```text
+$ npm run deploy
+Current Version ID: ecfd92e9-7917-4b61-a81b-9460f3b0e2c9
+$ curl -s https://quest-habit-app.keitaro-fukui.workers.dev/ のスクリプト
+assets/index-D2xulKDm.js 取り返せる=1
+$ curl -i /api/challenge/none
+HTTP/2 404 
+{"success":false,"error":"ユーザーが見つかりません"}
 ```
 
 ## 3. 未確認事項（E-4）
