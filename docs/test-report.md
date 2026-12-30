@@ -48,6 +48,11 @@ $ npx esbuild src/backend/index.ts --bundle --format=esm --outfile=$OUT && API_B
 - 観測: どちらからも /challenge/ が開く。お知らせを閉じた後や開き直した後も、ホームの入口は残る。/winter/ へのリンクは0件
 - Console: 出力なし
 
+### [EV-7] LP の iPhone との比較（Chrome・幅390px、2026-12-30 19:07 追加）
+- 操作: /challenge/ を開く → 「Pixel 8のレベルは？」まで送る → 「チャレンジを見る」を押す
+- 観測: 3機種の価格と「全力」との差（届く・約1.3万円・約3.7万円）が出る。横はみ出しなし（390/390）。チャレンジ画面が開く
+- Console: 出力なし
+
 ### [EV-3] スロットの期限の表記（Chrome・幅390px）
 - 操作: /winter/ を開く
 - 観測: 期限の表記が2か所とも 1/31。1/11 の表記なし

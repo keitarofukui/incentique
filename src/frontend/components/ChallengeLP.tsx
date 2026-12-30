@@ -1,6 +1,6 @@
 import React from 'react';
 import { CHALLENGE_ITEMS, CHALLENGE_MILESTONES } from '../../shared/challenge';
-import { PLANS, TARGET_YEN, TOTALS } from '../../shared/challengeSimulation';
+import { IPHONE_YEN, PLANS, TARGET_YEN, TOTALS } from '../../shared/challengeSimulation';
 
 const ITEM_POINTS: Record<string, number> = { yoga: 50, hiit: 100, abs: 50, pushup: 100 };
 const pt = (n: number): string => `${n.toLocaleString()}pt`;
@@ -10,6 +10,9 @@ const COURSES = [
   { name: 'コンプリート', how: '日曜も休まず、31日ぜんぶ4種', total: TOTALS.complete, note: `スロットが平均どおり当たれば約${Math.floor(TOTALS.completeWithSlot / 1000) * 1000 / 10000}万pt` },
   { name: '全力', how: 'コンプリート＋毎日あと200pt＋全6カテゴリ', total: TOTALS.max, note: 'スロットの当たりなしでも、この合計' },
 ];
+
+const man = (yen: number): string => `約${(yen / 10000).toFixed(1)}万円`;
+const PHONES = [{ name: 'Pixel 8', yen: TARGET_YEN }, ...IPHONE_YEN];
 
 const Cta: React.FC = () => (
   <a href="/?tab=challenge" className="block w-full py-4 rounded-2xl bg-rose-700 hover:bg-rose-800 text-white keep-white text-center text-base font-black shadow-md">
@@ -107,6 +110,27 @@ export const ChallengeLP: React.FC = () => (
       </details>
       <p className="text-xs leading-relaxed text-slate-700">
         1/1から31日間、毎日続けて連続記録も1/1から数えた場合の計算。腕立てを初級や膝突きにすると、そのぶん合計は減る。Pixel 8は128GBの中古相場（2026年12月調べ）で、値段は変わることがある。物との交換は1pt＝1円、現金は70%で、どちらも保護者の承認が必要。
+      </p>
+    </section>
+
+    <section className="space-y-3">
+      <h2 className="text-2xl font-black">Pixel 8のレベルは？</h2>
+      <p className="text-base leading-relaxed">
+        iPhoneでいうと、<strong>だいたい14と15の間</strong>。画面は最大120Hzで、iPhone 14・15（60Hz）よりなめらかに動く。処理の速さはiPhone 15が上。
+      </p>
+      <div className="rounded-2xl bg-white border border-slate-300 px-4 py-2">
+        {PHONES.map((p) => (
+          <div key={p.name} className="flex items-baseline justify-between gap-3 py-2 border-b border-slate-200 last:border-b-0">
+            <span className="font-black">{p.name}</span>
+            <span className="text-right">
+              <span className="block font-black text-rose-800">{man(p.yen)}</span>
+              <span className="block text-xs text-slate-700">{p.yen <= TOTALS.max ? '「全力」で届く！' : `「全力」でも${man(p.yen - TOTALS.max)}足りない`}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+      <p className="text-xs leading-relaxed text-slate-700">
+        128GBの中古相場（2026年12月調べ）。店や状態で値段は変わる。「14と15の間」は、発売時期と性能から見た目安。
       </p>
     </section>
 

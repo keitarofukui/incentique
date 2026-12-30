@@ -13,6 +13,12 @@ const STREAK_DAYS = [2, 3, 4, 5, 6, 7, 10, 14, 21, 30];
 /** 目標の例：Google Pixel 8（128GB）の中古相場。2026年12月調べ */
 export const TARGET_YEN = 49_000;
 
+/** Pixel 8 と比べる iPhone（128GB）の、お店の中古相場。2026年12月調べ */
+export const IPHONE_YEN = [
+  { name: 'iPhone 14', yen: 63_000 },
+  { name: 'iPhone 15', yen: 87_000 },
+];
+
 const sum = (values: number[]): number => values.reduce((a, b) => a + b, 0);
 const dates = Array.from({ length: 31 }, (_, i) => shiftDate(CHALLENGE.start, i));
 const milestones = sum(CHALLENGE_MILESTONES.map((m) => m.points));
