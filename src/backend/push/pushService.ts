@@ -89,13 +89,14 @@ export function evaluateUserPushAlerts(
 export async function sendWebPushMessage(
   env: PushEnv,
   sub: Pick<PushSubscriptionRow, 'id' | 'endpoint' | 'p256dh' | 'auth'>,
-  payload: PushAlertPayload
+  payload: PushAlertPayload,
+  ttl = 3600
 ): Promise<{ ok: boolean; expired: boolean; status: number; error?: string }> {
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
     return { ok: false, expired: false, status: 500, error: 'VAPID keys are not configured' };
   }
   const built = await buildPushPayload(
-    { data: JSON.stringify(payload), options: { ttl: 3600, urgency: 'normal' } },
+    { data: JSON.stringify(payload), options: { ttl, urgency: 'normal' } },
     { endpoint: sub.endpoint, expirationTime: null, keys: { p256dh: sub.p256dh, auth: sub.auth } },
     {
       subject: env.VAPID_SUBJECT || 'mailto:push@incentiquest.app',
@@ -152,32 +153,36 @@ function buildSelfAlert(alert: UserPushAlertResult): { type: string; payload: Pu
   return null;
 }
 
-async function sendOnceWithLog(
+/** 戻り値は、その端末へ今回または前回までに送れているか */
+export async function sendOnceWithLog(
   env: PushEnv,
   sub: PushSubscriptionRow,
   targetUserId: string,
   logicalToday: string,
   alertType: string,
-  payload: PushAlertPayload
-): Promise<void> {
+  payload: PushAlertPayload,
+  ttl?: number
+): Promise<boolean> {
   const logId = `plog_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
   const ins = await env.DB.prepare(
     'INSERT OR IGNORE INTO push_notification_logs (id, subscription_id, target_user_id, logical_date, alert_type) VALUES (?, ?, ?, ?, ?)'
   ).bind(logId, sub.id, targetUserId, logicalToday, alertType).run();
-  if ((ins.meta?.changes || 0) === 0) return;
+  if ((ins.meta?.changes || 0) === 0) return true;
 
   try {
-    const result = await sendWebPushMessage(env, sub, payload);
+    const result = await sendWebPushMessage(env, sub, payload, ttl);
     if (!result.ok && !result.expired) {
       await env.DB.prepare('DELETE FROM push_notification_logs WHERE id = ?').bind(logId).run();
     }
+    return result.ok;
   } catch (err) {
     console.error('[WEB_PUSH] send exception', err);
     await env.DB.prepare('DELETE FROM push_notification_logs WHERE id = ?').bind(logId).run();
+    return false;
   }
 }
 
-export async function runDailyPushReminders(env: PushEnv, logicalToday: string): Promise<void> {
+export async function runDailyPushReminders(env: PushEnv, logicalToday: string, streakToldSubs: ReadonlySet<string> = new Set()): Promise<void> {
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
     console.error('[WEB_PUSH] VAPID keys missing; skipping daily cron');
     return;
@@ -198,7 +203,7 @@ export async function runDailyPushReminders(env: PushEnv, logicalToday: string):
     const selfEntry = alertByUser.get(sub.user_id);
     if (selfEntry) {
       const selfAlert = buildSelfAlert(selfEntry.alert);
-      if (selfAlert) {
+      if (selfAlert && !(selfAlert.type === 'self_streak' && streakToldSubs.has(sub.id))) {
         await sendOnceWithLog(env, sub, sub.user_id, logicalToday, selfAlert.type, selfAlert.payload);
       }
     }

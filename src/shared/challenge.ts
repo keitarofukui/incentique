@@ -118,6 +118,13 @@ export function buildChallengeDays(logs: ItemLog[]): ChallengeDay[] {
   return days;
 }
 
+/** 連続達成日数。今日がまだ途中なら、きのうまでを数える。きのうの分が取り返せる間は、途切れる前の日数を返す */
+export function challengeRun({ days, today, rescue }: Pick<ChallengeProgress, 'days' | 'today' | 'rescue'>): number {
+  const rescueDate = rescue?.needed && rescue.left.length > 0 ? rescue.date : null;
+  const settled = days.filter((d) => (rescueDate ? d.date < rescueDate : d.date < today || (d.date === today && d.complete)));
+  return settled.length - 1 - settled.map((d) => d.complete).lastIndexOf(false);
+}
+
 export function findRescue(days: ChallengeDay[], logs: ItemLog[], today: string): ChallengeRescue | null {
   const day = days.find((d) => d.date < today && shiftDate(d.date, 1) === today);
   if (!day) return null;

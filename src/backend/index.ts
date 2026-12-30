@@ -3,6 +3,8 @@ import { cors } from 'hono/cors';
 // Imported as types (not via tsconfig "types") so the Workers globals don't
 // override the DOM lib the frontend compiles against.
 import type { D1Database, ScheduledController, ExecutionContext } from '@cloudflare/workers-types';
+import { MORNING_CRON, runChallengePush } from './push/challengePush';
+import { WINTER_SLOT } from '../shared/challengeSimulation';
 import { API_ROUTES } from '../shared/apiRoutes';
 import { invalidateBattleListCache } from './ogiri/battleQueries';
 import { createOgiriRoutes } from './ogiri/routes';
@@ -86,14 +88,10 @@ function isSummerBreakPeriod(): boolean {
   return false;
 }
 
+/** 1日の区切り（朝4時）に合わせる。最終日の夜中の記録も2倍の対象 */
 function isWinterCampaignPeriod(): boolean {
-  const now = new Date();
-  const jstNow = new Date(now.getTime() + 9 * 60 * 60 * 1000);
-  const yyyy = jstNow.getUTCFullYear();
-  const mm = String(jstNow.getUTCMonth() + 1).padStart(2, '0');
-  const dd = String(jstNow.getUTCDate()).padStart(2, '0');
-  const today = `${yyyy}-${mm}-${dd}`;
-  return today >= '2026-12-09' && today <= '2027-01-11';
+  const today = getLogicalDate();
+  return today >= WINTER_SLOT.start && today <= WINTER_SLOT.end;
 }
 
 function rollGachaMultiplier(): {
@@ -957,7 +955,7 @@ app.get('/api/users/:id/summary', async (c) => {
         },
         winterCampaign: {
           active: isWinterCampaignPeriod(),
-          endDate: '2027-01-11',
+          endDate: WINTER_SLOT.end,
         },
         comeback: computeComebackStatus(user, logicalToday),
       }
@@ -2622,9 +2620,25 @@ app.get('*', (c) => {
   return c.text('Not Found', 404);
 });
 
+/** 夜8時：チャレンジの通知で連続記録の警告も届いた端末には、「連続が途切れそう」を重ねて送らない */
+async function runEveningPush(env: Bindings, today: string): Promise<void> {
+  let streakTold = new Set<string>();
+  try {
+    streakTold = await runChallengePush(env, today, 'evening');
+  } catch (err) {
+    console.error('[CHALLENGE_PUSH] evening failed', err);
+  }
+  await runDailyPushReminders(env, today, streakTold);
+}
+
 export default {
   fetch: app.fetch,
-  scheduled: async (_controller: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
-    ctx.waitUntil(runDailyPushReminders(env, getLogicalDate()));
+  scheduled: async (controller: ScheduledController, env: Bindings, ctx: ExecutionContext) => {
+    const today = getLogicalDate();
+    if (controller.cron === MORNING_CRON) {
+      ctx.waitUntil(runChallengePush(env, today, 'morning'));
+      return;
+    }
+    ctx.waitUntil(runEveningPush(env, today));
   },
 };
