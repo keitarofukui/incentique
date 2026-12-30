@@ -1,6 +1,9 @@
 import React from 'react';
 import { User } from '../types';
 import { Trophy, ShieldCheck, UserPlus, LogIn } from 'lucide-react';
+import { CHALLENGE, shiftDate } from '../../shared/challenge';
+import { TOTALS } from '../../shared/challengeSimulation';
+import { todayLogicalDateStr } from '../dateUtils';
 
 interface LoginSelectScreenProps {
   users: User[];
@@ -37,25 +40,25 @@ export const LoginSelectScreen: React.FC<LoginSelectScreenProps> = ({
           </h1>
         </div>
 
-        {/* Winter Campaign LP Quick Entry Banner */}
-        <a
-          href="/winter/"
-          className="block rounded-2xl bg-gradient-to-r from-sky-50 via-white to-amber-50 border border-sky-300 hover:border-sky-500 p-3.5 sm:px-5 shadow-sm hover:shadow-md transition-all group"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <p className="text-xs sm:text-sm font-black text-sky-900">
-                ❄️ 冬休み大還元キャンペーン開催中（1/31まで）
-              </p>
-              <p className="text-[11px] sm:text-xs text-slate-700 mt-0.5">
-                10日頑張れば<strong className="text-amber-700">最大15,000pt以上</strong>貯まる！特設ページを見る
-              </p>
+        {/* 1か月チャレンジの特設ページへの入口（最終日の分を取り返せる翌日まで） */}
+        {todayLogicalDateStr() <= shiftDate(CHALLENGE.end, 1) && (
+          <a
+            href="/challenge/"
+            className="block rounded-2xl bg-gradient-to-r from-amber-50 via-white to-rose-50 border border-amber-400 hover:border-amber-600 p-3.5 sm:px-5 shadow-sm hover:shadow-md transition-all group"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <p className="text-sm font-black text-rose-900">🎍 1か月チャレンジ</p>
+                <p className="text-xs text-slate-800 mt-0.5">
+                  全力なら<strong className="text-rose-800">{TOTALS.max.toLocaleString()}pt</strong>！1/1〜1/31
+                </p>
+              </div>
+              <span className="px-3 py-1.5 rounded-xl bg-rose-700 group-hover:bg-rose-800 text-white keep-white text-xs font-black shrink-0">
+                見る ➔
+              </span>
             </div>
-            <span className="px-3 py-1.5 rounded-xl bg-sky-700 group-hover:bg-sky-800 text-white keep-white text-xs font-black shrink-0">
-              詳細 ➔
-            </span>
-          </div>
-        </a>
+          </a>
+        )}
 
         {/* User Selection Box */}
         <div className="bg-white/95 p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-xl space-y-6">

@@ -1,6 +1,7 @@
 import React from 'react';
 import { UserSummary } from '../types';
-import { Snowflake, Gift, Zap, CheckCircle2 } from 'lucide-react';
+import { TOTALS } from '../../shared/challengeSimulation';
+import { Gift, Zap, CheckCircle2 } from 'lucide-react';
 
 interface ComebackCampaignBannerProps {
   userSummary?: UserSummary | null;
@@ -27,22 +28,18 @@ export const ComebackCampaignBanner: React.FC<ComebackCampaignBannerProps> = ({
 
   return (
     <div className="space-y-2">
-      {/* ❄️ 全員対象：年末・冬休みボーナススロット確率2倍（1行コンパクト帯） */}
+      {/* 🎍 1か月チャレンジの特設ページへの入口（スロット2倍の期間と同じ 1/31 まで） */}
       {winterActive && (
-        <div className="px-3 py-2 rounded-xl bg-gradient-to-r from-sky-50 via-blue-50 to-indigo-50 border border-sky-300 flex items-center justify-between gap-2 text-xs shadow-sm">
-          <div className="flex items-center gap-1.5 min-w-0">
-            <Snowflake className="w-4 h-4 text-sky-700 shrink-0 animate-spin" style={{ animationDuration: '8s' }} aria-hidden="true" />
-            <span className="font-black text-sky-900 truncate">
-              冬休み確率2倍中！<span className="font-normal text-sky-800 ml-1">(1/31まで・60%で2〜10倍!)</span>
-            </span>
-          </div>
-          <a
-            href="/winter/"
-            className="px-2.5 py-0.5 rounded-full bg-sky-700 hover:bg-sky-800 text-white keep-white font-black text-[11px] shrink-0"
-          >
-            詳細
-          </a>
-        </div>
+        <a
+          href="/challenge/"
+          className="px-3 py-2.5 rounded-xl bg-gradient-to-r from-amber-50 to-rose-50 border border-amber-400 flex items-center justify-between gap-2 shadow-sm"
+        >
+          <span className="min-w-0">
+            <span className="block text-sm font-black text-rose-900">🎍 1か月で{TOTALS.max.toLocaleString()}pt貯めよう</span>
+            <span className="block text-xs text-slate-800">スロット確率2倍も1/31まで！</span>
+          </span>
+          <span className="px-3 py-1 rounded-full bg-rose-700 text-white keep-white font-black text-xs shrink-0">見る ➔</span>
+        </a>
       )}
 
       {/* 🎁 おかえり10日間カムバックミッション */}
