@@ -53,6 +53,12 @@ $ npx esbuild src/backend/index.ts --bundle --format=esm --outfile=$OUT && API_B
 - 観測: 期限の表記が2か所とも 1/31。1/11 の表記なし
 - Console: 出力なし
 
+### [EV-6] 鮮度（差分は本トピックの実装と記録そのもの）
+```text
+$ git diff ecce628..HEAD --stat
+ 28 files changed, 1135 insertions(+), 365 deletions(-)
+```
+
 ## 3. 未確認事項（E-4）
 - 実際の端末への着信。確認手段: 12/31 20:00 以降に本番の push_notification_logs の challenge_evening と端末の表示を確認。
 - 通知のタップで画面が開く動作は、既存の public/sw.js（変更なし）を使うため、今回は操作していない。確認手段: 12/31 の通知をタップする。
