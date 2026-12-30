@@ -80,7 +80,7 @@ export const WinterCampaignLP: React.FC = () => {
         <section className="rounded-3xl bg-white border border-sky-200 shadow-lg p-6 sm:p-8 text-center space-y-4">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-100 border border-sky-300 text-sky-900 text-xs font-black">
             <Snowflake className="w-4 h-4 text-sky-700" aria-hidden="true" />
-            <span>12/9〜1/11 冬休み大還元キャンペーン</span>
+            <span>12/9〜1/31 冬休み大還元キャンペーン</span>
           </div>
 
           <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900 leading-tight">
@@ -233,7 +233,7 @@ export const WinterCampaignLP: React.FC = () => {
           <div className="flex items-center gap-2">
             <Flame className="w-6 h-6 text-rose-700 shrink-0" aria-hidden="true" />
             <h2 className="text-lg sm:text-xl font-black text-slate-900">
-              ③ 【全員対象】冬休みスロット確率2倍！（1/11まで）
+              ③ 【全員対象】冬休みスロット確率2倍！（1/31まで）
             </h2>
           </div>
 

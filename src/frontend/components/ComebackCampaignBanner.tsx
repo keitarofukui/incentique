@@ -33,7 +33,7 @@ export const ComebackCampaignBanner: React.FC<ComebackCampaignBannerProps> = ({
           <div className="flex items-center gap-1.5 min-w-0">
             <Snowflake className="w-4 h-4 text-sky-700 shrink-0 animate-spin" style={{ animationDuration: '8s' }} aria-hidden="true" />
             <span className="font-black text-sky-900 truncate">
-              冬休み確率2倍中！<span className="font-normal text-sky-800 ml-1">(1/11まで・60%で2〜10倍!)</span>
+              冬休み確率2倍中！<span className="font-normal text-sky-800 ml-1">(1/31まで・60%で2〜10倍!)</span>
             </span>
           </div>
           <a

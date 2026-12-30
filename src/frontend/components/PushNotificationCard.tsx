@@ -65,7 +65,7 @@ export const PushNotificationCard: React.FC<PushNotificationCardProps> = ({ user
         const res = await subscribePush(userId, isParent ? includeFamily : undefined);
         setSubscribed(res.subscribed);
         setIncludeFamily(res.includeFamilyAlerts);
-        setNotice('通知をONにしました！毎日20:00にピンチをお知らせします。');
+        setNotice('通知をONにしました！毎日20:00のピンチと、1か月チャレンジの応援をお知らせします。');
       }
       setSupport(detectPushSupport());
       onStatusChanged?.();
@@ -122,7 +122,7 @@ export const PushNotificationCard: React.FC<PushNotificationCardProps> = ({ user
             <span>連続ピンチ・失効のプッシュ通知</span>
           </h3>
           <p className={`${subCls} mt-0.5`}>
-            毎日 20:00 に、連続記録が途切れそうな時や翌朝4時にポイント失効が迫っている時だけお知らせします。
+            毎日 20:00 に、連続記録が途切れそうな時や翌朝4時にポイント失効が迫っている時にお知らせします。1か月チャレンジ中（1/1〜1/31）は、朝7:00の応援と 20:00 の残り種目も届きます。
           </p>
         </div>
         <span

@@ -112,7 +112,7 @@ export const PushSetupBanner: React.FC<PushSetupBannerProps> = ({ userId, refres
             <CheckCircle2 className="w-5 h-5 text-emerald-700 shrink-0 mt-0.5" aria-hidden="true" />
             <div className="space-y-0.5">
               <div className="text-sm font-black">通知の設定が完了しました！</div>
-              <p className="text-xs font-medium text-emerald-800">毎日20:00に連続ピンチ・失効予告が届きます（閉じるとこの案内は消えます）。</p>
+              <p className="text-xs font-medium text-emerald-800">20:00に連続ピンチ・失効予告、1か月チャレンジ中は朝7:00の応援も届きます（閉じるとこの案内は消えます）。</p>
             </div>
           </div>
           <button type="button" onClick={handleDismiss} className="px-2.5 py-1 rounded-xl bg-white border border-emerald-300 text-xs font-bold text-emerald-800 hover:bg-emerald-100 shrink-0">閉じる</button>
@@ -146,7 +146,7 @@ export const PushSetupBanner: React.FC<PushSetupBannerProps> = ({ userId, refres
             <p className="text-xs text-slate-700 leading-relaxed">
               {support.needsIosHomeScreen
                 ? 'iPhone / iPad の設定：① 下の共有ボタン（□↑）→ ②「ホーム画面に追加」→ ③ ホーム画面のアイコンから開いて通知をON！'
-                : '毎日 20:00 にピンチの時だけ届くよ（1タップで設定完了・設定が終わるとこの案内は消えます）'}
+                : '20:00 にピンチのお知らせ、1か月チャレンジ中は朝7:00の応援も届くよ（1タップで設定完了・設定が終わるとこの案内は消えます）'}
             </p>
           </div>
         </div>

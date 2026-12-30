@@ -45,7 +45,7 @@ export const LoginSelectScreen: React.FC<LoginSelectScreenProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div className="min-w-0">
               <p className="text-xs sm:text-sm font-black text-sky-900">
-                ❄️ 冬休み大還元キャンペーン開催中（1/11まで）
+                ❄️ 冬休み大還元キャンペーン開催中（1/31まで）
               </p>
               <p className="text-[11px] sm:text-xs text-slate-700 mt-0.5">
                 10日頑張れば<strong className="text-amber-700">最大15,000pt以上</strong>貯まる！特設ページを見る

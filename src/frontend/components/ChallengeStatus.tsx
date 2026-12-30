@@ -1,5 +1,5 @@
 import React from 'react';
-import { CHALLENGE, CHALLENGE_MILESTONES, ChallengeProgress, requiredItems } from '../../shared/challenge';
+import { CHALLENGE, CHALLENGE_MILESTONES, ChallengeProgress, challengeRun, requiredItems } from '../../shared/challenge';
 
 interface ChallengeStatusProps {
   progress: ChallengeProgress;
@@ -19,9 +19,7 @@ export const ChallengeStatus: React.FC<ChallengeStatusProps> = ({ progress, item
     + (rescuing && rescue ? sumPoints(rescue.left) : 0)
     + CHALLENGE_MILESTONES.filter((m) => m.days <= expectedDays && !awardedDays.includes(m.days)).reduce((sum, m) => sum + m.points, 0);
 
-  // 今日がまだ途中なら、きのうまでの連続を数える。きのうの分が取り返せる間は、途切れる前の日数を見せる
-  const settled = days.filter((d) => (rescuing && rescue ? d.date < rescue.date : d.date < today || (d.date === today && d.complete)));
-  const run = settled.length - 1 - settled.map((d) => d.complete).lastIndexOf(false);
+  const run = challengeRun(progress);
   const todayInfo = days.find((d) => d.date === today);
   const todayLeft = todayInfo ? requiredItems(today).filter((key) => !todayInfo.done.includes(key)) : [];
   const message = today < CHALLENGE.start ? '1/1からスタート。毎日やりきると、ここまで貯まるよ！'

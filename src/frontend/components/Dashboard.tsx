@@ -4,6 +4,7 @@ import { Banknote, X, AlertTriangle } from 'lucide-react';
 import { DailyChart } from './DailyChart';
 import { PersonalStreakCard } from './PersonalStreakCard';
 import { ActivityInsightsCard } from './ActivityInsightsCard';
+import { ChallengeAnnouncement } from './ChallengeAnnouncement';
 import { ComebackCampaignBanner } from './ComebackCampaignBanner';
 import { PushNotificationCard } from './PushNotificationCard';
 import { PushSetupBanner } from './PushSetupBanner';
@@ -158,6 +159,7 @@ export const Dashboard: React.FC<DashboardProps> = ({
           <span className="text-xs font-black text-sky-800 shrink-0">カレンダー ➔</span>
         </button>
       )}
+      <ChallengeAnnouncement key={currentUser.id} userId={currentUser.id} />
 
       {/* 1. BLOCK 1 (TOP HERO CARD): 自分専用の連続記録 ＆ 全カテゴリ制覇 */}
       <PersonalStreakCard

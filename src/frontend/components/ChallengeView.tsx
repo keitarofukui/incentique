@@ -148,6 +148,7 @@ export const ChallengeView: React.FC<ChallengeViewProps> = ({ userId, onSuccess,
         </div>
         <p className="text-xs text-slate-700">
           4つやると💮がつきます。日曜はオフ（🧘骨盤ヨガだけで💮）。できなかった種目は、翌日にもう1回やれば取り返せます（🔁）。過ぎてしまった日も、日曜に4つ全部やると1日取り返せます。
+          <a href="/challenge/" className="ml-1 font-bold text-sky-800 underline">目的といくら貯まるかを見る</a>
         </p>
         {rescueLabels && (
           <p className="px-3 py-2 rounded-xl bg-orange-50 border border-orange-300 text-sm font-bold text-orange-900">

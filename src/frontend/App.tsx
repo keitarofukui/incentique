@@ -21,6 +21,13 @@ import { UpdateAvailableBanner } from './components/UpdateAvailableBanner';
 import { StreakBonusInfo } from './components/StreakBonusInfo';
 import { ChallengeView } from './components/ChallengeView';
 
+/** 利用者の画面を最初に開くときのタブ。通知や特設ページのボタン（/?tab=challenge）から来たら、1回だけチャレンジ画面にする */
+const takeFirstTab = (): string => {
+  if (new URLSearchParams(window.location.search).get('tab') !== 'challenge') return 'dashboard';
+  window.history.replaceState(null, '', '/');
+  return 'challenge';
+};
+
 export const App: React.FC = () => {
   const [users, setUsers] = useState<User[]>([]);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -207,7 +214,7 @@ export const App: React.FC = () => {
               const matched = uData.users.find((u: User) => u.id === savedUserId);
               if (matched) {
                 setCurrentUser(matched);
-                setActiveTab('dashboard');
+                setActiveTab(takeFirstTab());
               }
             }
           }
@@ -284,7 +291,7 @@ export const App: React.FC = () => {
     setIsParentMode(false);
     localStorage.setItem('incentique_last_user_id', user.id);
     localStorage.setItem('incentique_is_parent_mode', 'false');
-    setActiveTab('dashboard');
+    setActiveTab(takeFirstTab());
   };
 
   // Handle Toggle Admin Mode (Triggers 4-digit PIN Auth Modal)
@@ -297,7 +304,7 @@ export const App: React.FC = () => {
       if (matched) {
         setCurrentUser(matched);
       }
-      setActiveTab('dashboard');
+      setActiveTab(takeFirstTab());
       return;
     }
     // Prompt for 4-digit PIN authentication
