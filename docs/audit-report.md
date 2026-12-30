@@ -73,6 +73,30 @@ HTTP/2 404
 {"success":false,"error":"ユーザーが見つかりません"}
 ```
 
+## 2-3. 第3版（翌日の取り返し・連続記録の救済・ポイント状況・冬休みページの表記）
+- 独立レビュー: @verifier（別コンテキスト・別モデル）。1回目・2回目 [rejected] → 修正 → 3回目 [accepted]。ランダムな記録540列で、残高とログ合計・順番の入れ替え・取り返しが無い場合の前の版との一致を確認し、不一致0件。
+- 許容した点: 2/1 に1回ずつだけ記録すると 1/31 の分に回り、その日の「神」には別に300ptが必要。連続の数え直しは過去120日分。
+
+### [EV-5] 鮮度
+```text
+$ git diff 4d54e1f..HEAD --stat
+ 18 files changed, 789 insertions(+), 88 deletions(-)
+```
+
+### [EV-6] デプロイと疎通
+```text
+$ npm run deploy
+Deployed quest-habit-app triggers (1.19 sec)
+Current Version ID: 46c0879d-0ac0-4967-afb6-8ee52360750a
+$ curl -i https://quest-habit-app.keitaro-fukui.workers.dev/
+HTTP/2 200
+$ curl -i https://quest-habit-app.keitaro-fukui.workers.dev/winter/
+HTTP/2 200
+$ curl -s https://quest-habit-app.keitaro-fukui.workers.dev/api/challenge/<利用者>
+{"success":true,"progress":{"today":"2026-12-30","completedDays":0,"awardedDays":[],"rescue":null,"earnedPoints":0,"newBonus":0}}
+```
+反映直後は旧版の応答が混ざり（20回中3回）、その後は20回中20回が新しい版。
+
 ## 3. 未確認事項（E-4）
 - 本番での付与は 2027-01-07 以降に初めて起きる。確認手段: 当日の action_logs の log_challenge_202701_* を照会。
 - 名前に4種の語をすべて含む自作メニューなら1件の記録で達成になる。部分一致の仕様として許容。

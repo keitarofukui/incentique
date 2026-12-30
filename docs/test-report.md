@@ -82,6 +82,55 @@ $ node --test tests/challenge.test.mjs
 - 観測: 4件とも1回ずつ記録され、通知が毎回出る。通知は次に画面をさわるまで残り、消えてもボタンの位置は動かない
 - Console: 出力なし
 
+## 5-3. 第3版（翌日の取り返し・連続記録の救済・ポイント状況）
+対象コミットは 24bc1b3 に未コミット差分を加えたもの。
+
+### [EV-12] 上流設計書からの鮮度（差分は第2版の実装で、今回の検証対象に含む）
+```text
+$ git diff 4d54e1f..HEAD --stat
+ docs/audit-report.md                          |  18 +++-
+ docs/design-spec.md                           |  12 ++-
+ docs/test-report.md                           |  28 ++++-
+ src/frontend/App.tsx                          |   2 +-
+ src/frontend/components/ChallengeItemCard.tsx |  63 ++++++++++++
+ src/frontend/components/ChallengeView.tsx     | 141 ++++++++++++++++++--------
+ src/frontend/components/TrainingModal.tsx     |  16 +--
+ src/frontend/youtube.ts                       |   5 +
+ src/shared/challenge.ts                       |  16 ++-
+ tests/challenge.test.mjs                      |  13 +++
+ 10 files changed, 249 insertions(+), 65 deletions(-)
+```
+
+### [EV-10] 自動テスト（tests/streak-rescue は実際の POST /api/action-logs を日付を進めて呼ぶ）
+```text
+$ node --test tests/challenge.test.mjs tests/streak-rescue.test.mjs
+✔ 6日連続→7日目に全休→翌日4種を2回ずつで8日連続になり、7日目のボーナスも1回だけ出る
+✔ 日曜をヨガだけで休んでも、月曜に残り3種をもう1回ずつで「神」がつながる
+…(19 行省略)
+ℹ pass 21
+ℹ fail 0
+```
+
+### [EV-11] 実画面（Chrome・幅390px・期間をずらした隔離コピーとローカル DB）
+- 操作: 開始前の画面を開く。別の環境では、きのうの HIIT・腕立てが抜けた7日目の状態で記録 API を遮断して「やりきった！」→ 解除して今日の4種と「⏰ きのうの分」2つを記録 → 再読み込み
+- 観測: 開始前は 0pt / 18,050pt と案内を表示し、記録ボタンなし。7日目は 1,350pt → 3,650pt、達成 5日 → 7日、前日が ⏰ から 🔁、7日ボーナス +1,000pt。残高 4,150pt と記録の合計が一致。遮断時は「記録できませんでした」を表示
+- 観測: ページ全体の幅は 417px で、ヘッダーのはみ出し（以前からの現象）が残る
+- Console: 遮断時のみ [CHALLENGE] 記録できませんでした TypeError: Failed to fetch
+
+### [EV-13] 独立レビューの指摘の修正確認（自動テストで再現 → 修正後に通過）
+```text
+✔ きのうをつなぐのに使った点は、今日の「神」には数えない
+✔ 2/1は1回ずつで1/31をつなぎ、2/1の「神」には別に300ptが必要
+✔ 最後の記録が同時に届いても、取り返しのボーナスは払いすぎない
+✔ 今日が先に300ptへ届いた後で取り返しが成立しても、両方の日に数えない
+✔ 抜けを毎回翌日に取り返していれば、2日続いても「神」は切れない
+```
+
+### [EV-14] 冬休みページの表記（Chrome・幅500px）
+- 操作: /winter/ を開き「1日300pt達成レシピ」を見る
+- 観測: 「自重の腕立て(100pt) / HIITなら1発100pt」、運動 150 pt、合計 330pt を表示
+- Console: 出力なし
+
 ## 6. 未確認事項（E-4）
 - 本番での付与は 2027-01-07 以降に初めて起きる。確認手段: 当日の action_logs を照会。
 
