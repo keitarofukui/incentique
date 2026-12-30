@@ -2380,20 +2380,16 @@ app.put('/api/wish-items/:id/claim', async (c) => {
   }
 });
 
+// ログインなしで呼べるため、設定の値（メールアドレス・PIN など）は返さず、登録の有無だけを返す
 app.get('/api/settings', async (c) => {
   try {
-    const rows = await c.env.DB.prepare(
-      "SELECT key, value FROM app_settings WHERE key NOT LIKE 'quiz_%' AND key NOT LIKE 'user_summary_%' AND key != 'parent_pin'"
-    ).all();
-    const settings: { [key: string]: string } = {};
-    if (rows.results) {
-      rows.results.forEach((r: any) => {
-        settings[r.key] = r.value;
-      });
-    }
-    return c.json({ success: true, settings });
-  } catch (err: any) {
-    return c.json({ success: false, error: err.message }, 500);
+    const row = await c.env.DB.prepare(
+      "SELECT 1 AS registered FROM app_settings WHERE key = 'notification_email' AND TRIM(value) != ''"
+    ).first<{ registered: number }>();
+    return c.json({ success: true, notificationEmailRegistered: row !== null });
+  } catch (err: unknown) {
+    console.error('[SETTINGS] failed to read', err);
+    return c.json({ success: false, error: '設定の読み込みに失敗しました' }, 500);
   }
 });
 

@@ -56,6 +56,8 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
 
   const [notificationEmail, setNotificationEmail] = useState<string>('');
   const [emailSaveSuccess, setEmailSaveSuccess] = useState<string>('');
+  const [emailError, setEmailError] = useState<string>('');
+  const [emailRegistered, setEmailRegistered] = useState<boolean>(false);
   const [pushTargetUserId, setPushTargetUserId] = useState<string>('');
 
   const [allLogs, setAllLogs] = useState<ActionLog[]>([]);
@@ -102,31 +104,47 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
 
 
   useEffect(() => {
-    fetch('/api/settings')
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.success && data.settings && data.settings.notification_email) {
-          setNotificationEmail(data.settings.notification_email);
+    const loadEmailStatus = async () => {
+      try {
+        const res = await fetch('/api/settings');
+        if (!res.ok) {
+          const body = await res.text();
+          console.error('[SETTINGS] failed', res.status, body);
+          setEmailError(`メール通知の登録状況を読み込めませんでした (${res.status})`);
+          return;
         }
-      })
-      .catch(() => {});
+        const data: { notificationEmailRegistered: boolean } = await res.json();
+        setEmailRegistered(data.notificationEmailRegistered);
+      } catch (err) {
+        console.error('[SETTINGS] network error', err);
+        setEmailError('通信に失敗し、メール通知の登録状況を読み込めませんでした');
+      }
+    };
+    loadEmailStatus();
   }, []);
 
   const handleSaveNotificationEmail = async (e: React.FormEvent) => {
     e.preventDefault();
+    setEmailError('');
+    setEmailSaveSuccess('');
     try {
       const res = await fetch('/api/settings', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ key: 'notification_email', value: notificationEmail.trim() }),
       });
-      const data = await res.json();
-      if (data.success) {
-        setEmailSaveSuccess('通知用メールアドレスを保存しました！');
-        setTimeout(() => setEmailSaveSuccess(''), 4000);
+      if (!res.ok) {
+        const body = await res.text();
+        console.error('[SETTINGS] save failed', res.status, body);
+        setEmailError(`メールアドレスの保存に失敗しました (${res.status}): ${body}`);
+        return;
       }
+      setNotificationEmail('');
+      setEmailRegistered(true);
+      setEmailSaveSuccess('通知用メールアドレスを保存しました！');
     } catch (err) {
-      alert('メールアドレスの保存に失敗しました');
+      console.error('[SETTINGS] save network error', err);
+      setEmailError('通信に失敗し、メールアドレスを保存できませんでした。再試行してください。');
     }
   };
 
@@ -1280,6 +1298,16 @@ export const ParentPortal: React.FC<ParentPortalProps> = ({
               <div className="p-3 bg-emerald-500/10 border border-emerald-500/30 rounded-xl text-xs font-bold text-emerald-300">
                 ✅ {emailSaveSuccess}
               </div>
+            )}
+            {emailError && (
+              <div role="alert" className="p-3 bg-rose-500/10 border border-rose-500/30 rounded-xl text-xs font-bold text-rose-300">
+                {emailError}
+              </div>
+            )}
+            {emailRegistered && (
+              <p className="text-xs font-bold text-emerald-300">
+                登録済みです（安全のためアドレスは表示しません）。変えるときだけ、新しいアドレスを入力して保存してください。
+              </p>
             )}
 
             <form onSubmit={handleSaveNotificationEmail} className="space-y-3">
