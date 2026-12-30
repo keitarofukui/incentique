@@ -3,7 +3,7 @@ import { cors } from 'hono/cors';
 // Imported as types (not via tsconfig "types") so the Workers globals don't
 // override the DOM lib the frontend compiles against.
 import type { D1Database, ScheduledController, ExecutionContext } from '@cloudflare/workers-types';
-import { MORNING_CRON, runChallengePush } from './push/challengePush';
+import { MORNING_CRON, NOON_CRON, runChallengePush } from './push/challengePush';
 import { WINTER_SLOT } from '../shared/challengeSimulation';
 import { API_ROUTES } from '../shared/apiRoutes';
 import { invalidateBattleListCache } from './ogiri/battleQueries';
@@ -2633,6 +2633,10 @@ export default {
     const today = getLogicalDate();
     if (controller.cron === MORNING_CRON) {
       ctx.waitUntil(runChallengePush(env, today, 'morning'));
+      return;
+    }
+    if (controller.cron === NOON_CRON) {
+      ctx.waitUntil(runChallengePush(env, today, 'noon'));
       return;
     }
     ctx.waitUntil(runEveningPush(env, today));

@@ -5,16 +5,22 @@ import { evaluateUserPushAlerts, PushAlertPayload, PushEnv, PushSubscriptionRow,
 
 /** 毎朝7時（日本時間）の cron。wrangler.toml と揃える */
 export const MORNING_CRON = '0 22 * * *';
+/** 2026/12/31 の11時（日本時間）に1回だけ送る前倒しの案内。wrangler.toml と揃える */
+export const NOON_CRON = '0 2 31 12 *';
 
-export type PushSlot = 'morning' | 'evening';
+export type PushSlot = 'morning' | 'noon' | 'evening';
 
 /** 寝ている・電源が切れている端末にもあとから届き、次の回や朝4時の締切より後には届かない長さ */
-const TTL_SECONDS: Record<PushSlot, number> = { morning: 12 * 60 * 60, evening: 8 * 60 * 60 };
+const TTL_SECONDS: Record<PushSlot, number> = { morning: 12 * 60 * 60, noon: 8 * 60 * 60, evening: 8 * 60 * 60 };
 
 const LAUNCH_BODY = `全力なら${TOTALS.max.toLocaleString()}pt！中古のPixel 8が買えるくらい貯まる🔥 タップしてしくみを見る`;
-const LAUNCH_TITLES: Record<string, string> = {
-  '2026-12-31 evening': '🎍 明日スタート！1か月で進化するチャレンジ',
-  '2027-01-01 morning': '🎍 今日スタート！1か月で進化するチャレンジ',
+const LAUNCHES: Record<string, { title: string; body: string }> = {
+  '2026-12-31 noon': {
+    title: '💰 1月で習慣にして、約5万pt稼いじゃえ！',
+    body: '明日の分は、今日から前倒しできる！しくっても翌日に挽回できるから大丈夫🔥 タップしてしくみを見る',
+  },
+  '2026-12-31 evening': { title: '🎍 明日スタート！1か月で進化するチャレンジ', body: LAUNCH_BODY },
+  '2027-01-01 morning': { title: '🎍 今日スタート！1か月で進化するチャレンジ', body: LAUNCH_BODY },
 };
 
 const labels = (keys: string[]): string =>
@@ -62,9 +68,9 @@ async function appStreakAtRisk(env: PushEnv, userId: string, today: string): Pro
 /** 1か月チャレンジの通知を送る。同じ端末には朝・夜それぞれ1日1回。戻り値は、アプリ全体の連続記録の警告も兼ねて届けられた端末の ID */
 export async function runChallengePush(env: PushEnv, today: string, slot: PushSlot): Promise<Set<string>> {
   const streakTold = new Set<string>();
-  const launchTitle = LAUNCH_TITLES[`${today} ${slot}`];
+  const launch = LAUNCHES[`${today} ${slot}`];
   // 最終日の分を取り返せる翌日まで
-  if (!launchTitle && !(today >= CHALLENGE.start && today <= shiftDate(CHALLENGE.end, 1))) return streakTold;
+  if (!launch && !(today >= CHALLENGE.start && today <= shiftDate(CHALLENGE.end, 1))) return streakTold;
   if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) {
     console.error('[CHALLENGE_PUSH] VAPID keys missing; skipping', slot);
     return streakTold;
@@ -75,11 +81,11 @@ export async function runChallengePush(env: PushEnv, today: string, slot: PushSl
   ).all<PushSubscriptionRow>();
   for (const userId of new Set(subs.map((s) => s.user_id))) {
     try {
-      const payload = launchTitle
-        ? { title: launchTitle, body: LAUNCH_BODY, url: '/challenge/', tag: 'quest-challenge' }
+      const payload = launch
+        ? { ...launch, url: '/challenge/', tag: 'quest-challenge' }
         : buildChallengePush(await syncChallenge(env.DB, userId, today), slot);
       if (!payload) continue;
-      const streakDays = !launchTitle && slot === 'evening' ? await appStreakAtRisk(env, userId, today) : 0;
+      const streakDays = !launch && slot === 'evening' ? await appStreakAtRisk(env, userId, today) : 0;
       if (streakDays > 0) payload.body += ` どれか1つやれば、毎日の記録の${streakDays}日連続も守れる！`;
       for (const sub of subs.filter((s) => s.user_id === userId)) {
         const delivered = await sendOnceWithLog(env, sub, userId, today, `challenge_${slot}`, payload, TTL_SECONDS[slot]);

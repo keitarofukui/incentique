@@ -166,6 +166,17 @@ test('夜の定期実行：連続記録の警告はチャレンジの通知に�
   // 失効の予告は止めない
   e.raw.exec("DELETE FROM push_notification_logs; UPDATE users SET current_points = 900, last_action_date = '2027-01-02', penalty_base_date = '2027-01-02', inactivity_penalty_stage = 0");
   assert.deepEqual(await cron('0 11 * * *', Date.UTC(2027, 0, 5, 11)), ['challenge_evening', 'self_decay']);
+  // 12/31 の11時は前倒しの案内だけを送り、同じ日の20時の案内を止めない
+  e.raw.exec('DELETE FROM push_notification_logs');
+  const noonPush = mock.method(JSON, 'stringify');
+  assert.deepEqual(await cron('0 2 31 12 *', Date.UTC(2026, 11, 31, 2)), ['challenge_noon']);
+  const guide = noonPush.mock.calls.map((c) => c.arguments[0]).find((v) => v?.tag === 'quest-challenge');
+  noonPush.mock.restore();
+  assert.match(guide.title, /約5万pt/);
+  assert.ok(Math.round(TOTALS.max / 10_000) === 5);
+  assert.match(guide.body, /前倒し.*翌日に挽回/);
+  assert.equal(guide.url, '/challenge/');
+  assert.deepEqual(await cron('0 11 * * *', Date.UTC(2026, 11, 31, 11)).then((t) => t.slice(0, 2)), ['challenge_noon', 'challenge_evening']);
   // 開始案内は LP を開き、連続記録の警告は別に送る
   e.raw.exec("DELETE FROM push_notification_logs; UPDATE users SET last_action_date = '2026-12-30', current_streak_days = 3, penalty_base_date = '2026-12-30'");
   const launch = mock.method(JSON, 'stringify');
